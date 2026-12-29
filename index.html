@@ -14,7 +14,6 @@
   <link rel="alternate" type="application/json" href="agent-manifest.json">
   <script src="text.js" defer></script>
   <script src="scan.js" defer></script>
-  <script src="store.js" defer></script>
   <script src="vendor/jsQR.js" defer></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="site.js"></script>
@@ -69,15 +68,15 @@
 
         <form id="strip-form" novalidate>
           <label for="name" data-text="name"></label>
-          <input name="name" id="name" type="text" maxlength="200" autocomplete="off">
+          <input name="name" id="name" type="text" autocomplete="off">
           <label for="batch" data-text="batch"></label>
-          <input name="batch" id="batch" type="text" maxlength="200" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <input name="batch" id="batch" type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false">
           <label for="maker" data-text="maker"></label>
-          <input name="maker" id="maker" type="text" maxlength="200" autocomplete="off">
+          <input name="maker" id="maker" type="text" autocomplete="off">
           <label for="expiry" data-text="expiry"></label>
           <input name="expiry" id="expiry" type="month" autocomplete="off">
           <label for="who" data-text="who"></label>
-          <input name="who" id="who" type="text" maxlength="200" autocomplete="off">
+          <input name="who" id="who" type="text" autocomplete="off">
           <p class="notice" id="form-note" role="status" hidden></p>
           <button type="submit" id="save" data-text="save"></button>
         </form>
@@ -89,18 +88,20 @@
         <p id="storage-note" class="notice" role="status" hidden></p>
         <p id="alert-note" class="attention-note" role="status" hidden></p>
         <p id="empty" data-text="empty"></p>
-        <ul id="medicines" class="medicine-list" hidden></ul>
         <div class="actions">
           <button id="add" type="button" data-text="add"></button>
           <button id="warn" class="secondary" type="button" data-text="warn" hidden></button>
         </div>
         <p id="capability" class="small" role="status"></p>
+        <ul id="medicines" class="medicine-list" hidden></ul>
       </section>
     </div>
 
     <section id="result-section" aria-labelledby="result-title" hidden>
-      <h2 id="result-title" data-text="result" tabindex="-1"></h2>
-      <div id="result" aria-live="polite"></div>
+      <h2 id="result-title" data-text="result" tabindex="-1" aria-describedby="result-summary"></h2>
+      <p id="result-summary" hidden></p>
+      <p id="result-update" class="visually-hidden" role="status"></p>
+      <div id="result"></div>
     </section>
 
     <section aria-labelledby="shelf-title">
@@ -115,7 +116,8 @@
           <label for="csv" class="button secondary" data-text="csv"></label>
         </div>
       </div>
-      <div id="shelf-result" aria-live="polite"></div>
+      <p id="shelf-status" class="visually-hidden" role="status"></p>
+      <div id="shelf-result"></div>
     </section>
 
     <section aria-labelledby="other-sites-title">
@@ -128,8 +130,9 @@
         <dt><code>find_listed</code></dt><dd data-text="actionFind">Find listed batches by medicine name.</dd>
         <dt><code>list_status</code></dt><dd data-text="actionStatus">See the official sources, read dates and coverage.</dd>
       </dl>
+      <p><a href="examples/chemist/index.html" data-text="chemistExample">See another page call it</a></p>
       <h3 data-text="exampleCall">Example call</h3>
-      <pre class="action-json"><code>check_batch({ "medicine": "Telmisartan", "batch": "GLB26001" })</code></pre>
+      <pre class="action-json"><code>check_batch({ "medicine": "Telma Beta 50", "batch": "GLB26001" })</code></pre>
       <button type="button" id="try-call" class="secondary" data-text="tryCall">Try the call</button>
       <h3 data-text="exampleResponse">Response</h3>
       <p id="call-status" class="small" role="status" hidden></p>

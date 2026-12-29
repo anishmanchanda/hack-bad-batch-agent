@@ -8,9 +8,9 @@ const snapshot = match.unpack(JSON.parse(await readFile(new URL("../data/list.js
 const desk = createDesk(snapshot);
 
 const cases = [
-  [{ medicine: "Telmisartan", batch: "GLB26001" }, "failed"],
-  [{ medicine: "Rabies Vaccine", batch: "1630T092" }, "reported_fake"],
-  [{ medicine: "Telmisartan", batch: "GLB26001", expiry: "2026-01" }, "look_again"],
+  [{ medicine: "Telma Beta 50", batch: "GLB26001" }, "failed"],
+  [{ medicine: "Rabies Vaccine Human IP", batch: "1630T092" }, "reported_fake"],
+  [{ medicine: "Telma Beta 50", batch: "GLB26001", expiry: "2026-01" }, "look_again"],
   [{ medicine: "Crocin", batch: "ABC123" }, "not_on_lists"],
   [{ medicine: "Coldrif" }, "need_more"],
 ];
@@ -42,6 +42,33 @@ test("Coldrif SR-13 returns the hazard advice from the matching official row", (
   assert.doesNotMatch(result.say, /\bsafe\b/i);
 });
 
+test("look-again advice identifies the actual conflicts without repeating pack text", () => {
+  for (const [input, conflict] of [
+    [{ medicine: "Telmisartan", batch: "18250527" }, /medicine name or ingredients do not match/],
+    [{ medicine: "Coldrif Syrup", batch: "SR-13", maker: "Glenmark" }, /maker differs/],
+    [{ medicine: "Paracetamol 650 mg", batch: "PCTJ26008", maker: "Vivek" }, /strength differs/],
+    [{ medicine: "Coldrif Tablets", batch: "SR-13", maker: "Sresan" }, /dosage form differs/],
+  ]) {
+    const result = desk.checkBatch(input);
+    assert.equal(result.verdict, "look_again");
+    assert.match(result.say, conflict);
+    assert.doesNotMatch(result.say, /\bsafe\b/i);
+  }
+});
+
+test("multiple hazard rows produce one instruction for the pack", () => {
+  const row = snapshot.rows.find(row => row.b === "SR-13");
+  const extra = { ...row, w: "Sterility failure" };
+  const result = createDesk({ ...snapshot, rows: [row, extra] }).checkShelf({
+    items: [{ medicine: "Coldrif Syrup", batch: row.b }],
+  });
+  assert.equal(result.attention.length, 1);
+  const [{ say, verdict }] = result.attention;
+  assert.equal(verdict, "failed");
+  assert.equal(say.match(/Do not use any more/g)?.length, 1);
+  assert.doesNotMatch(say, /before changing your treatment|\bsafe\b/i);
+});
+
 test("missing details are actionable and large or invalid input cannot throw", () => {
   assert.match(desk.checkBatch({ batch: "SR-13", maker: "Sresan" }).say, /medicine name as printed/);
   assert.match(desk.checkBatch({ medicine: "Coldrif", batch: " - " }).say, /batch number as printed/);
@@ -71,7 +98,7 @@ test("list text is bounded evidence and cannot enter instructions, advice or lin
     source_url: "javascript:alert(1)",
   };
   const untrusted = createDesk({ ...snapshot, rows: [hostileRow] });
-  const checked = untrusted.checkBatch(cases[0][0]);
+  const checked = untrusted.checkBatch({ medicine: cleanRow.p, batch: cleanRow.b });
   assert.equal(checked.verdict, "failed");
   assert.equal(checked.reason, "");
   assert.match(checked.tested_by, /^Testing laboratory/);

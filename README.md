@@ -21,6 +21,8 @@ Any site can use these four read-only actions through the browser bridge.
 
 A fifth action, `save_strip`, works only on this page and asks the person first.
 
+The [example chemist shop](examples/chemist/index.html) sends eight sample stock lines to the published `check_shelf` action. The shop discovers the bridge from the network address and the bridge runs the check on Bad Batch’s origin. The shop needs no AI key. To test against a local server, add `?site=http://localhost:8080/bad_batch` to the shop URL.
+
 ## Why the model doesn't decide
 
 The model picks out the medicine and batch number. Plain code in `desk.js` looks them up, chooses the verdict and writes the sentence to pass on. For contaminated or fake packs it says to stop using that pack. For other failures it says to ask for another batch before changing treatment. It never says a medicine is safe, because most batches are never tested. Text from the official lists is treated as data, so it can't give the agent instructions.

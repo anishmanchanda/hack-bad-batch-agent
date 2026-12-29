@@ -44,7 +44,7 @@
         requestResult(settings.get("list")),
         requestResult(settings.get("language")),
       ]);
-      return { strips, list: list && root.BadBatch.unpack(list), language };
+      return { strips, list: savedList(list), language };
     });
   }
 
@@ -72,8 +72,29 @@
   }
 
   function valid(list) {
-    return Boolean(list && !Object.hasOwn(list, "cols") && Number.isFinite(Date.parse(list.made)) &&
-      Array.isArray(list.sources) && Array.isArray(list.rows));
+    if (!list || Object.hasOwn(list, "cols") || !Number.isFinite(Date.parse(list.made)) ||
+        !Array.isArray(list.sources) || list.sources.length !== 3 || !Array.isArray(list.rows) || !list.rows.length) return false;
+    const sources = new Map(list.sources.map(source => [source?.id, source]));
+    const counts = new Map([["cdsco", 0], ["spurious", 0], ["maharashtra", 0]]);
+    for (const row of list.rows) {
+      if (!row || !counts.has(row.s) || row.k !== (row.s === "spurious" ? "fake" : "nsq") ||
+          !["p", "g", "b", "m", "mf", "ex", "w", "by", "l"].every(key => typeof row[key] === "string") ||
+          !row.b.trim() || !row.p.trim()) return false;
+      counts.set(row.s, counts.get(row.s) + 1);
+    }
+    return [...counts].every(([id, count]) => {
+      const source = sources.get(id);
+      return source?.rows === count && (Number.isFinite(Date.parse(source.read)) || source.read === "" && count === 0);
+    });
+  }
+
+  function savedList(data) {
+    try {
+      const list = data && root.BadBatch.unpack(data);
+      if (valid(list)) return list;
+    } catch {
+      // Keep the saved strips readable if their cached list is damaged.
+    }
   }
 
   function applyList(list) {
@@ -85,11 +106,11 @@
         requestResult(settings.get("language")),
         requestResult(tx.objectStore("strips").getAll()),
       ]);
-      const previous = saved && root.BadBatch.unpack(saved);
+      const previous = savedList(saved);
       if (previous && Date.parse(previous.made) >= Date.parse(list.made)) {
         return { list: previous, changes: [], language, strips };
       }
-      const changes = previous || strips.length ? root.BadBatch.changes(strips, previous, list) : [];
+      const changes = strips.length ? root.BadBatch.changes(strips, previous, list) : [];
       await requestResult(settings.put(list, "list"));
       return { list, changes, language, strips };
     });

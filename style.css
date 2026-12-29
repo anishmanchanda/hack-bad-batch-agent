@@ -7,6 +7,7 @@
   --line-strong: #7b8a86;
   --panel: #f3f7f6;
   --action: #07554e;
+  --action-border: var(--action);
   --action-ink: #fff;
   --link: #07554e;
   --bad: #a32128;
@@ -25,6 +26,7 @@
     --line-strong: #879b95;
     --panel: #202926;
     --action: #07554e;
+    --action-border: var(--line-strong);
     --action-ink: #fff;
     --link: #91d9ca;
     --bad: #ffb4b7;
@@ -36,6 +38,16 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 body {
   max-width: 640px;
@@ -65,7 +77,7 @@ section > p:last-child { margin-bottom: 0; }
 button, .button {
   background: var(--action);
   color: var(--action-ink);
-  border: 1px solid var(--action);
+  border: 1px solid var(--action-border);
   border-radius: 7px;
   cursor: pointer;
   font: inherit;
@@ -187,7 +199,7 @@ form button { margin-top: 14px; }
 .details dd { margin: 0; }
 .comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .comparison h4 { border-bottom: 1px solid var(--line-strong); padding-bottom: 5px; }
-.comparison dl { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 8px 10px; margin: 0; }
+.comparison dl { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-columns: subgrid; gap: 8px 10px; margin: 0; }
 .comparison dt { grid-column: 1 / -1; font-weight: 650; }
 .comparison dd { margin: 0; min-width: 0; }
 .comparison small { display: block; color: var(--muted); }
@@ -205,7 +217,8 @@ form button { margin-top: 14px; }
 }
 
 .result-cards { margin-top: 8px; }
-button[aria-pressed="true"] { background: var(--action); color: var(--action-ink); border-color: var(--action); }
+button[aria-pressed="true"] { background: var(--action); color: var(--action-ink); border-color: var(--action-border); }
+
 
 #agent-app {
   --ns-font: system-ui, sans-serif;

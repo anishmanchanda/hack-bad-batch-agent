@@ -7,7 +7,7 @@
   const fields = { "11": "mfg", "17": "expiry" };
   const labels = [
     ["ignore", "mfg\\.?\\s*(?:licen[cs]e|lic)\\.?(?:\\s*(?:no\\.?|number))?"],
-    ["batch", "(?:batch|lot)(?:\\s*(?:number|no\\.?))?|b\\s*\\.\\s*no\\.?"],
+    ["batch", "(?:batch|lot(?!-))(?:\\s*(?:number|no\\.?))?|b\\s*\\.\\s*no\\.?"],
     ["expiry", "(?:exp(?:iry|iration)?\\.?)(?:\\s*date)?"],
     ["maker", "manufacturer(?:\\s*name)?|manufactured\\s+by"],
     ["mfg", "(?:mfd|mfg|manufactur(?:ed|ing))\\.?(?:\\s*(?:date|on))?"],
@@ -87,7 +87,7 @@
     for (let i = 0; i < found.length; i++) {
       const match = found[i];
       const key = labels.find(([name]) => match.groups[name] !== undefined)[0];
-      if (key === "ignore") continue;
+      if (key === "ignore" || pack[key]) continue;
       let part = text.slice(match.index + match[0].length, found[i + 1]?.index)
         .trim().replace(/^[,;|\x1d]+|[,;|\x1d]+$/g, "").trim();
       part = part.replace(/\s+/g, " ");

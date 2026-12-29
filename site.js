@@ -2,7 +2,7 @@ import { localizeAssistant } from "./assistant-language.js";
 import { page } from "./app.js";
 import { readActions } from "./site-actions.js";
 
-const example = { medicine: "Telmisartan", batch: "GLB26001" };
+const example = { medicine: "Telma Beta 50", batch: "GLB26001" };
 const { execute: checkBatch } = readActions(page.readDesk).find(action => action.name === "check_batch");
 
 function setText(element, key) {

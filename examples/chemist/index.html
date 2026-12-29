@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https: http://localhost:* http://127.0.0.1:*; frame-src https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <title>Chemist stock check</title>
+  <link rel="stylesheet" href="../../style.css">
+  <script type="module" src="shop.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <h1>Chemist stock check</h1>
+    <p>Example shop. The stock list is made up; the answers are real.</p>
+  </header>
+  <main>
+    <section aria-labelledby="stock-title">
+      <h2 id="stock-title">Stock list</h2>
+      <p>Send these eight stock lines to Bad Batch to check the official lists.</p>
+      <button type="button" id="check-stock">Check stock</button>
+      <p id="stock-status" role="status"></p>
+      <ol id="stock" class="shelf-list"></ol>
+    </section>
+  </main>
+</body>
+</html>

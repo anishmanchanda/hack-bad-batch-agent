@@ -3,7 +3,7 @@
 importScripts("match.js", "store.js", "text.js");
 
 const PREFIX = "agentic-bad-batch-";
-const SHELL = PREFIX + "shell-v1";
+const SHELL = PREFIX + "shell-v2";
 const LIST = PREFIX + "list-v1";
 const SHELL_FILES = [
   "./index.html",
@@ -17,6 +17,8 @@ const SHELL_FILES = [
   "./icon.svg",
   "./vendor/jsQR.js",
   "./desk.js",
+  "./examples/chemist/index.html",
+  "./examples/chemist/shop.js",
   "./site.js",
   "./assistant-language.js",
   "./site-actions.js",
@@ -67,8 +69,10 @@ const SHELL_FILES = [
   "./runtime/ui.js",
   "./runtime/web-crypto.js",
 ];
-const homeURL = new URL("index.html", self.registration.scope).href;
 const listURL = new URL("data/list.json", self.registration.scope).href;
+const shellURLs = new Set(SHELL_FILES.map(path => new URL(path, self.registration.scope).href));
+const indexURL = new URL("index.html", self.registration.scope);
+let listWork;
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -87,38 +91,69 @@ self.addEventListener("activate", event => {
   })());
 });
 
-async function listResponse() {
-  const cache = await caches.open(LIST);
+async function readList() {
+  const cache = await caches.open(LIST).catch(() => null);
+  const copy = await cache?.match(listURL).catch(() => undefined);
+  let cached;
+  if (copy) {
+    try {
+      cached = BadBatch.unpack(await copy.clone().json());
+      if (!BadBatchStore.valid(cached)) cached = undefined;
+    } catch {
+      // A damaged cached list cannot be used as a fallback.
+    }
+  }
   try {
     const response = await fetch(listURL, { cache: "no-store" });
-    if (!response.ok || !BadBatchStore.valid(BadBatch.unpack(await response.clone().json()))) {
+    if (!response.ok) throw new Error("List unavailable");
+    const snapshot = BadBatch.unpack(await response.clone().json());
+    if (!BadBatchStore.valid(snapshot) || cached && Date.parse(snapshot.made) < Date.parse(cached.made)) {
       throw new Error("List unavailable");
     }
-    await cache.put(listURL, response.clone());
+    await cache?.put(listURL, response.clone()).catch(() => {});
     return response;
   } catch {
-    const copy = await cache.match(listURL);
-    if (!copy) return Response.error();
+    if (!cached) return Response.error();
     const headers = new Headers(copy.headers);
     headers.set("X-Bad-Batch-Copy", "yes");
     return new Response(copy.body, { headers, status: 200 });
   }
 }
 
+async function listResponse() {
+  if (!listWork) listWork = readList().finally(() => { listWork = undefined; });
+  return (await listWork).clone();
+}
+
+async function shellResponse(request, key) {
+  const cache = await caches.open(SHELL).catch(() => null);
+  try {
+    const response = await fetch(request, { cache: "no-cache" });
+    if (response.ok) {
+      await cache?.put(key, response.clone()).catch(() => {});
+      return response;
+    }
+    return await cache?.match(key).catch(() => undefined) || response;
+  } catch {
+    return await cache?.match(key).catch(() => undefined) || Response.error();
+  }
+}
+
 self.addEventListener("fetch", event => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || !url.href.startsWith(self.registration.scope)) return;
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.url === listURL) {
     event.respondWith(listResponse());
     return;
   }
-  event.respondWith((async () => {
-    const cache = await caches.open(SHELL);
-    if (request.mode === "navigate" && (url.origin + url.pathname === self.registration.scope ||
-      url.origin + url.pathname === homeURL)) return await cache.match(homeURL) || fetch(request);
-    return await cache.match(request) || fetch(request);
-  })());
+  const home = request.mode === "navigate" &&
+    (url.pathname === indexURL.pathname || url.pathname === new URL(self.registration.scope).pathname);
+  // The shop's query string sets its partner address, while its HTML is static.
+  const example = request.mode === "navigate" &&
+    url.pathname === new URL("examples/chemist/index.html", self.registration.scope).pathname;
+  const key = home ? indexURL.href : example ? url.origin + url.pathname : url.href;
+  if (home || shellURLs.has(key)) event.respondWith(shellResponse(request, key));
 });
 
 self.addEventListener("periodicsync", event => {
@@ -130,7 +165,7 @@ self.addEventListener("periodicsync", event => {
     const warned = BadBatchStore.alerts(changes);
     if (warned && self.Notification?.permission === "granted") {
       const text = BadBatchText[language] || BadBatchText.en;
-      await self.registration.showNotification(text.notification, { tag: "bad-batch-agent-lists" });
+      await self.registration.showNotification(text.notification, { tag: "bad-batch-agent-lists" }).catch(() => {});
     }
     const windows = await self.clients.matchAll({ type: "window" });
     for (const window of windows) window.postMessage({ type: "lists", warned });

@@ -1,10 +1,11 @@
-import { createDesk, listText, loadList, prepareStrip, sources as urls } from "./desk.js";
+import { createDesk, listText, loadList, packFieldLimit, prepareStrip, sources as urls } from "./desk.js";
 import { connectPage } from "./site-actions.js";
-
 
 const $ = id => document.getElementById(id);
 const { clean, danger, monthNumber, rank, rowKey, parsePack } = BadBatch;
 const store = BadBatchStore;
+const tabUpdates = typeof BroadcastChannel === "function" ? new BroadcastChannel("bad-batch-agent-strips") : null;
+const shelfSize = 1_000_000;
 const interval = 12 * 60 * 60 * 1000;
 const demoPacks = [
   { batch: "SR-13", product: /^coldrif\b/i, listed: "2025-10", emergency: true },
@@ -24,9 +25,11 @@ const tests = [
   [/\bheavy\s+metals?\b/i, "metals"],
 ];
 let lang = "en";
+let languageChosen = false;
 let list, desk = createDesk();
 let strips = [];
-let selectedID = "";
+const unsaved = new Map();
+let selectedID = history.state?.strip || "";
 let selectedDemo;
 let listNote = "reading";
 let listError = false;
@@ -38,13 +41,16 @@ let alertPermission = "";
 let registeredPeriod = false;
 let shelfRows;
 let shelfError = "";
+let shelfRun = 0;
 let registration;
 let registrationWork;
 let refreshWork;
-let lastListCheck = 0;
+let lastListCheck;
 let cameraSession;
 let scanRun = 0;
 let detectorWork;
+let verifiedMonth = -Infinity;
+let resultKey;
 
 function t(key, values = {}) {
   return BadBatchText[lang][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
@@ -67,8 +73,8 @@ function button(key, action, className) {
 function note(id, key, values) {
   const element = $(id);
   const next = key ? t(key, values) : "";
-  if (element.textContent !== next) element.textContent = next;
   element.hidden = !key;
+  if (element.textContent !== next) element.textContent = next;
 }
 
 function fmtDate(value, month = false) {
@@ -93,9 +99,34 @@ function external(label, url) {
 }
 
 function showList(snapshot) {
-  if (snapshot?.made === list?.made) return;
+  if (!snapshot || list && Date.parse(snapshot.made) <= Date.parse(list.made)) return false;
   list = snapshot;
+  recordDate(snapshot.made);
   desk = createDesk(list);
+  return true;
+}
+
+function recordDate(value) {
+  const date = new Date(value);
+  if (value && Number.isFinite(date.getTime())) {
+    verifiedMonth = Math.max(verifiedMonth, date.getUTCFullYear() * 12 + date.getUTCMonth());
+  }
+}
+
+function useStrips(saved) {
+  const next = [...saved.filter(strip => !unsaved.has(strip.id)), ...unsaved.values()];
+  const current = new Map(strips.map(strip => [strip.id, JSON.stringify(strip)]));
+  if (next.length === strips.length && next.every(strip => current.get(strip.id) === JSON.stringify(strip))) return false;
+  strips = next;
+  return true;
+}
+
+function upsertStrip(strip) {
+  strips = [...strips.filter(value => value.id !== strip.id), strip];
+}
+
+function copyNote() {
+  return list ? (navigator.onLine ? "savedCopy" : "copyDate") : "copyUnavailable";
 }
 
 function verdict(strip) {
@@ -105,7 +136,9 @@ function verdict(strip) {
 }
 
 function renderNotes() {
-  note("list-note", listNote, { date: fmtDate(list?.made) });
+  const readDates = (list?.sources || []).map(source => source.read).filter(Boolean).sort();
+  const partial = list?.sources.some(source => source.error || !source.read);
+  note("list-note", partial ? "partialCopy" : listNote, { date: fmtDate(readDates[0]) });
   note("storage-note", storageError ? "storageError" : "");
   note("alert-note", newAlerts ? "newAlerts" : "");
   note("scan-note", scanNote);
@@ -121,30 +154,36 @@ function renderMedicines() {
   if (first !== first.parentElement.firstElementChild) {
     first.parentElement.prepend(first);
   }
+  const focused = document.activeElement?.dataset.strip;
   const entries = strips.map(strip => ({ strip, ...verdict(strip) }));
   entries.sort((a, b) => (rank[b.state] || 0) - (rank[a.state] || 0) || b.strip.saved - a.strip.saved);
   const container = $("medicines");
   container.replaceChildren();
   container.hidden = !entries.length;
   $("empty").hidden = Boolean(entries.length || storageError);
-  const readDates = (list?.sources || []).map(source => source.read).filter(Boolean).sort();
+  const readDates = (list?.sources || []).map(source => source.read || "").sort();
+  const readLabel = readDates[0] ? t("listsRead", { date: fmtDate(readDates[0]) }) : t("listsUnread");
+  let restore;
   for (const { strip, state } of entries) {
     const item = node("li");
     const open = node("button", undefined, "medicine");
     open.type = "button";
     open.dataset.state = state;
+    open.dataset.strip = strip.id;
+    if (strip.id === focused) restore = open;
     const batch = t("batchLine", { batch: strip.batch });
     const label = strip.who ? `${batch} · ${t("forPerson", { who: strip.who })}` : batch;
     open.append(
       node("strong", strip.name || strip.maker || t("unknown")),
       node("span", label, "small"),
       node("span", t(state ? state + "_short" : "noListResult"), "state"),
-      node("span", readDates.length ? t("listsRead", { date: fmtDate(readDates[0]) }) : t("listsUnread"), "small"),
+      node("span", unsaved.has(strip.id) ? t("notSaved") : readLabel, "small"),
     );
     open.addEventListener("click", () => openResult(strip.id));
     item.append(open);
     container.append(item);
   }
+  restore?.focus({ preventScroll: true });
 }
 
 function detail(term, value) {
@@ -155,7 +194,7 @@ function detail(term, value) {
 
 async function share(strip, row, context) {
   const values = [
-    ["name", strip.name || listText(row.p)], ["batch", strip.batch],
+    ["name", strip.name || listText(row.p)], ["batch", listText(row.b) || strip.batch],
     ["maker", strip.maker || listText(row.m)], ["expiry", strip.expiry || row.ex],
     ["reason", listText(row.w)], ["listed", row.l],
   ];
@@ -199,10 +238,11 @@ async function share(strip, row, context) {
   }
 }
 
-function warning(strip, { row, state }) {
+function warning(strip, { row, state }, advice) {
   const card = node("article", undefined, "result-card");
   card.dataset.state = state;
-  card.append(node("h3", t(state), "state"), node("p", t(danger(row) ? "dangerStep" : "nextStep")));
+  card.append(node("h3", t(state), "state"));
+  if (advice) card.append(node("p", t(advice)));
   const details = node("dl", undefined, "details");
   details.append(detail("reason", listText(row.w)));
   card.append(details);
@@ -220,16 +260,24 @@ function warning(strip, { row, state }) {
 }
 
 async function decide(strip, row, answer) {
+  const key = rowKey(row);
+  let saved;
   try {
-    const saved = await store.decide(strip.id, rowKey(row), answer);
-    if (!saved) return;
-    strips = strips.map(value => value.id === saved.id ? saved : value);
-    renderMedicines();
-    openResult(saved.id);
+    if (!unsaved.has(strip.id)) saved = await store.decide(strip.id, key, answer);
+    if (saved) tabUpdates?.postMessage({ type: "strips" });
+    else if (!unsaved.has(strip.id)) return;
   } catch {
     storageError = true;
-    renderNotes();
   }
+  if (!saved) {
+    const current = unsaved.get(strip.id) || strips.find(value => value.id === strip.id) || strip;
+    saved = { ...current, savedBefore: current.savedBefore ?? !unsaved.has(strip.id), decisions: { ...current.decisions, [key]: answer } };
+    unsaved.set(saved.id, saved);
+  }
+  upsertStrip(saved);
+  renderNotes();
+  renderMedicines();
+  if (selectedID === saved.id) openResult(saved.id);
 }
 
 function comparison(strip, match) {
@@ -255,9 +303,12 @@ function comparison(strip, match) {
   ];
   const details = node("dl");
   for (const [key, our, their, agreement] of values) {
-    const theirs = node("dd", their || t("unknown"));
+    const ours = node("dd");
+    ours.append(node("span", t("yourPack") + " · ", "visually-hidden"), node("span", our || t("unknown")));
+    const theirs = node("dd");
+    theirs.append(node("span", t("officialPack") + " · ", "visually-hidden"), node("span", their || t("unknown")));
     theirs.append(node("small", t(agreement)));
-    details.append(node("dt", t(key)), node("dd", our || t("unknown")), theirs);
+    details.append(node("dt", t(key)), ours, theirs);
   }
   columns.append(details);
   card.append(columns);
@@ -273,13 +324,29 @@ function renderResult() {
   const strip = strips.find(value => value.id === selectedID);
   $("result-section").hidden = !strip;
   const container = $("result");
+  const expired = strip?.expiry && monthNumber(strip.expiry) < verifiedMonth;
+  const key = JSON.stringify([strip, list?.made, lang, expired, unsaved.has(selectedID)]);
+  if (key === resultKey) return;
+  resultKey = key;
+  const hadFocus = container.contains(document.activeElement);
   container.replaceChildren();
-  if (!strip) return;
+  if (!strip) {
+    $("result-summary").textContent = "";
+    return;
+  }
   const { state, why } = verdict(strip);
   container.append(node("p", `${strip.name || strip.maker} · ${t("batchLine", { batch: strip.batch })}`));
+  $("result-summary").textContent = t(state || "noListResult");
+  if (unsaved.has(strip.id)) container.append(node("p", t("notSaved"), "notice"));
   const cards = node("div", undefined, "result-cards");
   if (state === "FAILED" || state === "FAKE") {
-    for (const match of why) cards.append(warning(strip, match));
+    const urgent = why.find(match => danger(match.row));
+    const advice = urgent ? "dangerStep" : "nextStep";
+    const first = urgent || why[0];
+    cards.append(warning(strip, first, advice));
+    for (const match of why) {
+      if (match !== first) cards.append(warning(strip, match));
+    }
   } else if (state === "LOOK") {
     for (const match of why) cards.append(comparison(strip, match));
   } else {
@@ -297,20 +364,31 @@ function renderResult() {
   const actions = node("div", undefined, "actions");
   actions.append(button("removeMedicine", () => removeStrip(strip.id), "secondary"));
   container.append(actions);
-  const now = new Date();
-  const expiry = monthNumber(strip.expiry);
-  if (expiry !== null && expiry < now.getFullYear() * 12 + now.getMonth()) {
+  if (monthNumber(strip.expiry) !== null) {
+    container.append(node("p", `${t("expiry")} · ${fmtDate(strip.expiry, true)}`, "small"));
+  }
+  if (expired && monthNumber(strip.expiry) !== null) {
     container.append(node("p", t("expired"), "notice"));
   }
+  if (hadFocus) $("result-title").focus({ preventScroll: true });
+  return hadFocus;
 }
 
 function openResult(id) {
+  if (history.state?.strip !== id) history.pushState({ strip: id }, "");
   selectedID = id;
   renderResult();
+  $("result-update").textContent = "";
   $("result-title").focus();
 }
 
+function announceResultUpdate(previous) {
+  const summary = $("result-summary").textContent;
+  if (selectedID && summary && previous !== summary) $("result-update").textContent = summary;
+}
+
 function readShelf(text) {
+  if (text.length > shelfSize) throw new Error("shelfTooLong");
   const rows = [];
   let fields = [];
   let field = "";
@@ -329,12 +407,17 @@ function readShelf(text) {
     return ",";
   }
   function finishRow() {
-    fields.push(field.trim());
+    fields.push(field);
+    fields = fields.map(value => value.trim().replace(/[\r\n]+/g, " "));
     if (fields.some(Boolean)) {
       const [name, batch = "", ...maker] = fields;
       const header = headerPossible && /^(?:name|medicine(?: name)?|product(?: name)?|दवा का नाम)$/i.test(name) &&
         /^(?:batch(?:\s*(?:no\.?|number))?|बैच(?: नंबर)?)$/i.test(batch);
-      if (!header) rows.push({ name, batch, maker: maker.join(separator === "," ? ", " : " ") });
+      if (!header) {
+        const strip = { name, batch, maker: maker.join(separator === "," ? ", " : " ") };
+        if (Object.values(strip).some(value => value.length > packFieldLimit)) throw new Error("shelfTooLong");
+        rows.push(strip);
+      }
       headerPossible = false;
     }
     fields = [];
@@ -360,20 +443,30 @@ function readShelf(text) {
       field += char;
     }
   }
-  if (rows.length <= 500) finishRow();
+  if (rows.length <= 500) {
+    if (quoted) throw new Error("shelfBadQuotes");
+    finishRow();
+  }
   return rows;
 }
 
 function renderShelf() {
   const container = $("shelf-result");
+  const live = $("shelf-status");
+  const announce = message => {
+    if (live.textContent !== message) live.textContent = message;
+  };
   container.replaceChildren();
   if (shelfError || shelfRows && !shelfRows.length) {
-    container.append(node("p", t(shelfError || "shelfEmpty")));
+    const message = t(shelfError || "shelfEmpty");
+    container.append(node("p", message));
+    announce(message);
     return;
   }
   if (!shelfRows) return;
   if (!list) {
     container.append(node("p", t("copyUnavailable")));
+    announce(t("copyUnavailable"));
     return;
   }
   let rest = 0;
@@ -393,6 +486,11 @@ function renderShelf() {
   if (results.children.length) container.append(results);
   container.append(node("p", t("shelfRest", { count: count(rest) })));
   if (shelfRows.length > 500) container.append(node("p", t("shelfLimit"), "small"));
+  announce([
+    t("shelfSummary", { count: count(results.children.length) }),
+    t("shelfRest", { count: count(rest) }),
+    shelfRows.length > 500 ? t("shelfLimit") : "",
+  ].filter(Boolean).join(" "));
 }
 
 function renderDemo() {
@@ -537,36 +635,48 @@ async function notify() {
 }
 
 async function refresh() {
-  const refresh = lastListCheck > 0;
+  const refresh = lastListCheck !== undefined;
   lastListCheck = Date.now();
   const loaded = await loadList({ refresh });
   if (!loaded) {
     listError = true;
-    listNote = list ? (navigator.onLine ? "savedCopy" : "copyDate") : "copyUnavailable";
+    listNote = copyNote();
     renderNotes();
     return;
   }
 
-  const { snapshot, fromCache } = loaded;
+  const { snapshot, fromCache, serverDate } = loaded;
+  let listChanged, stripsChanged;
+  const previous = $("result-summary").textContent;
   try {
     const current = await store.applyList(snapshot);
-    showList(current.list);
-    strips = current.strips;
-    if (store.alerts(current.changes)) {
+    listChanged = showList(current.list);
+    stripsChanged = useStrips(current.strips);
+    const warned = store.alerts(current.changes);
+    if (warned) {
       newAlerts = true;
       void notify();
     }
+    if (listChanged) tabUpdates?.postMessage({ type: "strips", warned });
   } catch {
-    showList(snapshot);
+    listChanged = showList(snapshot);
     storageError = true;
   }
-  listError = fromCache;
-  listNote = fromCache || !navigator.onLine ? "copyDate" : "";
-  render();
+  listError = fromCache || Date.parse(snapshot.made) < Date.parse(list?.made);
+  listNote = listError || !navigator.onLine ? copyNote() : "";
+  recordDate(serverDate);
+  renderNotes();
+  if (listChanged || stripsChanged) renderMedicines();
+  if (!renderResult()) announceResultUpdate(previous);
+  if (listChanged) {
+    renderShelf();
+    renderDemo();
+    renderAbout();
+  }
 }
 
 function checkForUpdates(force = false) {
-  if (!refreshWork && (force || Date.now() - lastListCheck >= interval)) {
+  if (!refreshWork && (force || lastListCheck === undefined || Date.now() - lastListCheck >= interval)) {
     refreshWork = refresh().finally(() => { refreshWork = null; });
   }
   return refreshWork;
@@ -626,8 +736,10 @@ async function readCode(source, canvas, maxSide) {
 }
 
 function fillScan(pack) {
+  const previous = clean($("batch").value);
+  const different = pack.batch && previous && clean(pack.batch) !== previous;
   for (const field of ["name", "batch", "maker", "expiry"]) {
-    if (pack[field]) $(field).value = pack[field];
+    if (pack[field] || different) $(field).value = pack[field] || "";
   }
   setScan("scanConfirm");
 }
@@ -719,34 +831,45 @@ async function scanPhoto(file) {
   }
 }
 
-async function saveMedicine(pack) {
+async function saveMedicine(pack, { allowUnsaved = false } = {}) {
   await pageReady;
+  const id = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
+  const strip = { who: "", ...pack, id, saved: Date.now() };
   try {
-    const id = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
-    const strip = { who: "", ...pack, id, saved: Date.now() };
     await store.save(strip);
-    strips.push(strip);
     storageError = false;
-    renderMedicines();
-    renderNotes();
-    return { ok: true, id };
+    tabUpdates?.postMessage({ type: "strips" });
   } catch {
     storageError = true;
-    renderNotes();
-    return { ok: false, reason: t("storageError") };
+    if (!allowUnsaved) {
+      renderNotes();
+      return { ok: false, reason: t("storageError") };
+    }
+    unsaved.set(id, strip);
   }
+  upsertStrip(strip);
+  renderMedicines();
+  renderNotes();
+  return { ok: true, id };
 }
 
 async function removeStrip(id) {
   try {
-    await store.remove(id);
+    // A local-only check can be removed even when the database is unavailable.
+    const local = unsaved.get(id);
+    if (!local || local.savedBefore) {
+      await store.remove(id);
+      storageError = false;
+      tabUpdates?.postMessage({ type: "strips" });
+    }
+    unsaved.delete(id);
     strips = strips.filter(strip => strip.id !== id);
     if (selectedID === id) {
       selectedID = "";
+      history.replaceState(null, "");
       renderResult();
       $("add").focus();
     }
-    storageError = false;
     renderMedicines();
   } catch {
     storageError = true;
@@ -787,6 +910,7 @@ function reviewSave(strip, signal) {
 
 async function saveStrip(event) {
   event.preventDefault();
+  if ($("save").disabled) return;
   const parsed = prepareStrip({
     medicine: $("name").value, batch: $("batch").value, maker: $("maker").value,
     expiry: $("expiry").value, who: $("who").value,
@@ -802,7 +926,7 @@ async function saveStrip(event) {
   formNote = "saving";
   $("save").disabled = true;
   renderNotes();
-  const result = await saveMedicine(parsed.strip);
+  const result = await saveMedicine(parsed.strip, { allowUnsaved: true });
   if (result.ok) {
     formNote = "";
     scanNote = "";
@@ -815,7 +939,41 @@ async function saveStrip(event) {
   renderNotes();
 }
 
+function checkShelf(text) {
+  try {
+    shelfRows = readShelf(text);
+    shelfError = "";
+  } catch (error) {
+    shelfError = error.message;
+  }
+}
+
+async function readUpdates(warned = false) {
+  try {
+    const current = await store.read();
+    const previous = $("result-summary").textContent;
+    const listChanged = showList(current.list);
+    const stripsChanged = useStrips(current.strips);
+    newAlerts ||= warned;
+    if (listChanged) {
+      listNote = copyNote();
+      render();
+    } else {
+      renderNotes();
+      if (stripsChanged) {
+        renderMedicines();
+        renderResult();
+      }
+    }
+    announceResultUpdate(previous);
+  } catch {
+    storageError = true;
+    renderNotes();
+  }
+}
+
 $("language").addEventListener("click", () => {
+  languageChosen = true;
   lang = lang === "en" ? "hi" : "en";
   translate();
   render();
@@ -830,26 +988,47 @@ $("photo").addEventListener("change", event => {
   event.target.value = "";
 });
 $("strip-form").addEventListener("submit", saveStrip);
+for (const field of ["name", "batch", "maker", "who"]) {
+  $(field).addEventListener("paste", event => {
+    const text = event.clipboardData?.getData("text");
+    if (!/[\r\n]/.test(text || "")) return;
+    event.preventDefault();
+    if (field === "batch" && /[\r\n]/.test(text.trim())) {
+      formNote = "multilineBatch";
+      renderNotes();
+      return;
+    }
+    const input = $(field);
+    input.setRangeText(text.trim().replace(/[\r\n]+/g, " "), input.selectionStart, input.selectionEnd, "end");
+  });
+}
 $("check-shelf").addEventListener("click", () => {
-  shelfError = "";
-  shelfRows = readShelf($("shelf").value);
+  ++shelfRun;
+  checkShelf($("shelf").value);
   renderShelf();
 });
 $("csv").addEventListener("change", async event => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
+  const run = ++shelfRun;
   try {
-    shelfError = "";
-    shelfRows = readShelf(await file.text());
+    if (file.size > shelfSize) shelfError = "shelfTooLong";
+    else {
+      const text = await file.text();
+      if (run !== shelfRun) return;
+      checkShelf(text);
+    }
   } catch {
+    if (run !== shelfRun) return;
     shelfError = "shelfFileError";
   }
   renderShelf();
 });
 
 if (navigator.serviceWorker) {
-  registrationWork = navigator.serviceWorker.register("sw.js").then(async () => {
+  const wasControlled = Boolean(navigator.serviceWorker.controller);
+  registrationWork = navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(async () => {
     registration = await navigator.serviceWorker.ready;
     renderCapability();
     void setupPeriod();
@@ -859,20 +1038,36 @@ if (navigator.serviceWorker) {
     renderCapability();
     return null;
   });
-  navigator.serviceWorker.addEventListener("message", async event => {
-    if (event.data?.type !== "lists") return;
-    try {
-      const current = await store.read();
-      if (!list || Date.parse(current.list?.made) >= Date.parse(list.made)) showList(current.list);
-      strips = current.strips;
-      newAlerts ||= event.data.warned;
-      render();
-    } catch {
-      storageError = true;
-      renderNotes();
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const draft = ["name", "batch", "maker", "expiry", "who", "shelf"].some(field => $(field).value);
+    if (wasControlled && !draft && !unsaved.size && !shelfRows && !$("save").disabled && !cameraSession && !$("save-strip-review")) {
+      location.reload();
+      return;
     }
+    if (refreshWork) void refreshWork.then(() => checkForUpdates(true));
+    else void checkForUpdates(true);
+  });
+  navigator.serviceWorker.addEventListener("message", event => {
+    if (event.data?.type === "lists") return readUpdates(event.data.warned);
   });
 }
+tabUpdates?.addEventListener("message", event => {
+  if (event.data?.type === "strips") return readUpdates(event.data.warned);
+});
+window.addEventListener("popstate", event => {
+  const previous = selectedID;
+  selectedID = event.state?.strip || "";
+  renderResult();
+  if (selectedID) $("result-title").focus();
+  else {
+    const button = Array.from($("medicines").children, item => item.firstElementChild || item.children[0])
+      .find(item => item.dataset.strip === previous);
+    (button || $("add-title")).focus();
+  }
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) void readUpdates().then(checkForUpdates);
+});
 window.addEventListener("online", () => void checkForUpdates(true));
 window.addEventListener("offline", () => {
   listNote = list ? "copyDate" : "copyUnavailable";
@@ -882,7 +1077,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && cameraSession) {
     stopCamera();
     setScan("");
-  } else if (!document.hidden) void checkForUpdates();
+  } else if (!document.hidden) {
+    if (tabUpdates) void checkForUpdates();
+    else void readUpdates().then(checkForUpdates);
+  }
 });
 setInterval(() => {
   if (!document.hidden || listError) void checkForUpdates(true);
@@ -893,9 +1091,10 @@ async function start() {
   render();
   try {
     const saved = await store.read();
-    strips = saved.strips;
-    if (saved.language === "hi" || saved.language === "en") lang = saved.language;
+    useStrips(saved.strips);
+    if (!languageChosen && saved.language === "hi") lang = saved.language;
     showList(saved.list);
+    if (list) listNote = copyNote();
     translate();
     render();
   } catch {

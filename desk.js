@@ -1,6 +1,9 @@
 import * as matchModule from "./match.js";
+import "./store.js";
 
 const { buildIndex, check, clean, danger, monthNumber, unpack } = matchModule.default || globalThis.BadBatch;
+const { valid: validList } = globalThis.BadBatchStore;
+export const packFieldLimit = 1024;
 
 export const sources = Object.freeze({
   cdsco: "https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
@@ -40,14 +43,23 @@ export function listText(value) {
   return directives.some(pattern => pattern.test(text)) ? "" : text;
 }
 
-function stripInput(input, fields = batchFields) {
+function stripInput(input, pageForm = false) {
+  const fields = pageForm ? [...batchFields, "who"] : batchFields;
   if (!isRecord(input)) return fail("Supply the pack details as an object.");
   if (Object.keys(input).some(key => !fields.includes(key))) return fail("Supply only printed pack details.");
   const values = {};
   for (const field of fields) {
     const value = Object.hasOwn(input, field) ? input[field] : undefined;
     if (value !== undefined && typeof value !== "string") return fail(field + " must be text.");
-    values[field] = inputText(value ?? "");
+    const text = pageForm ? (value ?? "").trim() : inputText(value ?? "");
+    if (pageForm && text.length > packFieldLimit) {
+      return {
+        ...fail("Enter only the details printed for this strip."),
+        note: "fieldTooLong",
+        field: field === "medicine" ? "name" : field,
+      };
+    }
+    values[field] = text;
   }
   if (values.expiry && monthNumber(values.expiry) === null) return fail("Use YYYY-MM for the expiry.");
   const { medicine: name, ...pack } = values;
@@ -55,8 +67,8 @@ function stripInput(input, fields = batchFields) {
 }
 
 export function prepareStrip(input, { pageForm = false } = {}) {
-  const result = stripInput(input, pageForm ? [...batchFields, "who"] : batchFields);
-  if (!result.ok) return { ...result, note: "badExpiry", field: "expiry" };
+  const result = stripInput(input, pageForm);
+  if (!result.ok) return { note: "badExpiry", field: "expiry", ...result };
   const { strip } = result;
   if (!clean(strip.batch)) return { ...fail("Enter the batch number as printed."), note: "needBatch", field: "batch" };
   if (!strip.name && !(pageForm && strip.maker)) {
@@ -69,15 +81,14 @@ function rowURL(row) {
   return Object.hasOwn(sources, row?.s) ? sources[row.s] : sources.cdsco;
 }
 
-function compare({ batch, name, maker, expiry }, strip) {
-  const details = [
-    batch === "exact" ? "the batch number matches" : "the batch number looks similar but differs",
-    name ? "the medicine name is consistent" : "the medicine name does not match",
-  ];
-  if (strip.maker) details.push(maker ? "the maker is consistent" : "the maker could not be matched");
+function compare({ batch, expiry, conflicts }) {
+  const details = [batch === "exact" ? "the batch number matches" : "the batch number looks similar but differs"];
+  if (conflicts.name) details.push("the medicine name or ingredients do not match");
+  if (conflicts.maker) details.push("the maker differs");
+  if (conflicts.strength) details.push("the strength differs");
+  if (conflicts.form) details.push("the dosage form differs");
+  if (conflicts.makers) details.push("the listing has matches from different makers and the pack’s maker is needed");
   if (expiry === "different") details.push("the expiry month differs");
-  if (expiry === "close") details.push("the expiry month is within a month of the listing");
-  if (expiry === "missing") details.push("the expiry could not be compared");
   return `Compared with an official entry, ${details.join(", ")}.`;
 }
 
@@ -158,7 +169,7 @@ export function createDesk(snapshot = null) {
       const advice = danger(match.row)
         ? "Ask a chemist or doctor today to compare the pack’s batch number, medicine name, maker and expiry with the official entry before using more, and get emergency medical help now if anyone who used it feels unwell."
         : "Compare the batch number, medicine name, maker and expiry on the pack with the official entry.";
-      return result("look_again", `${compare(match, strip)} ${advice}`, match);
+      return result("look_again", `${compare(match)} ${advice}`, match);
     }
     const through = newest_month ? `, up to ${newest_month}` : "";
     return result("not_on_lists", `Not on the lists we have read${through}. Most batches are never tested, so this doesn't prove it is good.`);
@@ -232,8 +243,9 @@ export function loadList({ refresh = false } = {}) {
         const response = await fetch(new URL("data/list.json", import.meta.url), { cache: "no-store" });
         if (!response.ok) return null;
         const snapshot = unpack(await response.json());
-        if (!Number.isFinite(Date.parse(snapshot.made)) || !Array.isArray(snapshot.sources)) return null;
-        return { snapshot, fromCache: response.headers.has("X-Bad-Batch-Copy") };
+        if (!validList(snapshot)) return null;
+        const fromCache = response.headers.has("X-Bad-Batch-Copy");
+        return { snapshot, fromCache, serverDate: fromCache ? null : response.headers.get("Date") };
       } catch {
         return null;
       }

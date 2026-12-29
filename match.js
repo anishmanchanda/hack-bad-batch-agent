@@ -35,7 +35,7 @@
     tablet tablets capsule capsules injection injections syrup syrups suspension
     suspensions solution solutions powder powders drops cream creams ointment
     ointments gel gels oral topical extended release sustained coated uncoated
-    delayed dispersible chewable dispersing dissolving gastro resistant prolonged
+    delayed dispersible chewable dispersing dissolving gastro resistant prolonged immediate modified
     cap caps tab tabs inj dry elixir lotion lotions liquid bolus suppository suppositories
     caplet caplets spray sprays aerosol sachet sachets emulsion emulsions
     eye ear nasal ophthalmic otic rectal vaginal intravenous intramuscular
@@ -53,6 +53,11 @@
 
   const similar = { O: "0", I: "1", L: "1", S: "5", B: "8", Z: "2" };
   const rank = { INCOMPLETE: 0, NOT_LISTED: 0, LOOK: 1, FAILED: 2, FAKE: 3 };
+  const formPatterns = [
+    /\b(?:tablets?|tabs?|caplets?)\b/i, /\b(?:capsules?|caps?)\b/i, /\bsyrups?\b/i,
+    /\b(?:injections?|inj)\b/i, /\b(?:suspensions?)\b/i, /\bdrops?\b/i,
+    /\b(?:creams?|ointments?|gels?)\b/i,
+  ];
 
   function clean(value) {
     return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -86,30 +91,67 @@
   }
 
   function makerWords(value) {
-    const prefix = /^(?:(?:m[ \t]*\/[ \t]*s|(?:mfg|manufactured|mfd)\.?[ \t]+by)\b[ \t.:–—-]*)+/i;
+    const prefix = /^(?:(?:m[ \t]*\/[ \t]*s|(?:mfg|manufactured|mfd|marketed)\.?[ \t]+by)\b[ \t.:–—-]*)+/i;
     const address = /[,;\p{Nd}\r\n\u2028\u2029]|\b(?:plot|kh|khasra|survey|village|vill|at|unit|mkt|marketed|tehsil|taluka|distt?|district|address|industrial\s+(?:area|estate))\b/iu;
     const name = String(value ?? "").trimStart().replace(prefix, "").split(address, 1)[0];
     return [...new Set(tokens(name).filter(word => letterCount(word) >= 3 && !makerStop.has(word)))];
   }
 
-  function shortBrands(row) {
-    // Some lists put the brand first in the product field or put it in parentheses.
-    const parenthetical = /\(\s*([a-z]{3})[\s-]*\d+\s*\)/i;
-    const candidates = [tokens(row.g)[0], tokens(row.p)[0], parenthetical.exec(row.p)?.[1]?.toLowerCase()];
-    return candidates.filter(word => letterCount(word) === 3 && !productStop.has(word));
+  function brandLabel(value) {
+    return (String(value ?? "").toLowerCase().normalize("NFC").match(/[\p{L}\p{M}\p{N}]+/gu) || [])
+      .filter(word => !productStop.has(word)).join(" ");
+  }
+
+  function productMatches(typed, official) {
+    if (!typed.length || typed.length !== official.length) return false;
+    const missing = typed.filter(word => !official.includes(word));
+    const remaining = official.filter(word => !typed.includes(word));
+    const corrections = missing.map(word => !word.includes(" ") &&
+      remaining.find(other => !other.includes(" ") && oneEdit(word, other)));
+    return corrections.every(Boolean) && new Set(corrections).size === missing.length;
+  }
+
+  function strengths(value) {
+    const micrograms = { g: 1_000_000, mg: 1000, mcg: 1, "µg": 1, ug: 1 };
+    return new Set(Array.from(String(value ?? "").matchAll(/(\d+(?:\.\d+)?)\s*(mg|mcg|µg|ug|iu|g)\b|(\d+(?:\.\d+)?)\s*%/gi),
+      ([, amount, unit, percent]) => {
+        if (percent) return `${Number(percent)}%`;
+        const scale = micrograms[unit.toLowerCase()];
+        return scale ? `${Number(amount) * scale}mcg` : `${Number(amount)}iu`;
+      }));
+  }
+
+  function forms(value) {
+    return formPatterns.map(pattern => pattern.test(value));
+  }
+
+  function batchKeys(value) {
+    const codes = String(value ?? "").match(/^(?:b\.?\s*no\.?|batch\s*(?:no\.?|number))\s*:\s*(.+)$/i);
+    const annotated = String(value ?? "").match(/^(.+?)\s+\(Two different samples received with same batch number\)$/i);
+    const extra = annotated ? [annotated[1]] : codes ? codes[1].split(",") : [];
+    return [...new Set([value, ...extra].map(clean).filter(Boolean))];
   }
 
   function danger(row) {
     if (row?.k === "fake") return true;
     // Remove passed glycol tests before looking for hazards elsewhere in the reason.
-    const reason = String(row?.w ?? "").replace(
-      /(\bnegative\b[^.;\r\n]{0,80}?)\b(?:diethylene|ethylene)\s+glycol\b(?:\s*\((?:deg|eg)(?:\s*\/\s*(?:deg|eg))?\))?(?:\s*(?:&|and|,)\s*(?:diethylene|ethylene)\s+glycol\b(?:\s*\((?:deg|eg)\)|\s+(?:leg|eg|deg)\b)?)?/gi,
-      "$1",
-    );
-    const hazard = /\b(?:adulterated|spurious|(?:diethylene|ethylene)\s+glycol|deg|sterill?ity|fungus|fungal\s+(?:count|growth|contamination)|yeast|bacterial[\s-]+endotoxins?|pyrogen(?:s|icity)?|microbial|microbiological|heavy[\s-]+metals?|mercury)\b/i;
+    const reason = String(row?.w ?? "")
+      .replace(/\b(?:i\.\s*p\.|u\.\s*s\.\s*p\.)/gi, "IP")
+      .replace(/\bidentification(?=test\b)/gi, "$& ")
+      .replace(
+        /\bnegative\s+(?:identity(?:\s+test)?|test|results?)\s+for\s+(?:diethylene|ethylene)\s+glycol\b(?:\s*\((?:deg|eg)(?:\s*\/\s*(?:deg|eg))?\))?(?:\s*(?:&|and)\s*(?:diethylene|ethylene)\s+glycol\b(?:\s*\((?:deg|eg)\)|\s+(?:leg|eg|deg)\b)?)?/gi,
+        "",
+      )
+      .replace(
+        /\bdoes not give positive test for diethylene glycol and is found to contain (\d+(?:\.\d+)?)\s*%\s*w\/v ethylene glycol;\s*\(limit nmt (\d+(?:\.\d+)?)\s*%\s*w\/v/gi,
+        (note, measured, limit) => Number(measured) <= Number(limit) ? "" : note,
+      );
+    const hazard = /\b(?:adulterated|spurious|(?:diethylene|ethylene)\s+glycol|deg|sterill?ity|fungus|fungal\s+(?:count|growth|contamination)|yeast|bacterial[\s-]+endotoxins?|pyrogen(?:s|icity)?|m[io]crobial|microbiological|salmonella|heavy[\s-]+metals?|mercury)\b/i;
     if (hazard.test(reason)) return true;
+    if (/\b(?:gives (?:gc )?identification test for the presence of methanol|positive results? for the presence of methanol|contains?\s+\d+(?:\.\d+)?%\s*(?:v\/v\s*)?(?:of\s+)?methanol)\b/i.test(reason)) return true;
+    if (/\bassay\b[^.;]*\(nil\)\s+and found\b/i.test(reason)) return true;
     if (!/\bidentification\b/i.test(reason)) return false;
-    const absent = /\b(?:no|nil|zero)\s+(?:drug\s+)?content\b|\bno\s+(?:drug|active\s+ingredient)\b|\b0(?:\.0+)?(?:\s*%)?\s+content\b/i;
+    const absent = /\b(?:no|nil|zero)\s+(?:drug\s+)?content\b|\bno\s+(?:drug|active\s+ingredient)\b|\b0(?:\.0+)?(?:\s*%)?\s+content\b|\babsence of\b[^.;]*\bidentification\b[^.;]*\bassay\b/i;
     const emptyAssay = /\b(?:content|assay)\b[^.;]{0,80}\b(?:nil|zero|absent|not\s+detected)\b|\b(?:content|assay)\b[^.;]{0,80}(?:[:=(?]|\b(?:is|was|found))\s*0(?:\.0+)?(?:\s*%)?(?=$|[\s),;]|\.(?!\d))/i;
     return absent.test(reason) || emptyAssay.test(reason);
   }
@@ -182,15 +224,22 @@
     const byLook = new Map();
     const rows = Array.isArray(list) ? list : list?.rows || [];
     for (const row of rows) {
-      const batch = clean(row.b);
-      if (!batch) continue;
+      const batches = batchKeys(row.b);
+      if (!batches.length) continue;
+      const labels = String(row.p ?? "").split(/[()[\]]/).filter(Boolean);
+      const products = labels.map(productTerms);
+      products.push(productTerms(row.p));
       const entry = {
-        row, batch, names: [...new Set([...productTerms(row.p), ...productTerms(row.g)])], shortBrands: shortBrands(row),
+        row, products, brand: brandLabel(row.g), strengths: strengths(row.p), forms: forms(row.p),
+        modified: /\b(?:extended|sustained|delayed|prolonged|modified)[ -]+release\b/i.test(row.p),
+        labels: labels.map(brandLabel),
         makers: new Set(makerWords(row.m)), expiry: monthNumber(row.ex),
       };
-      for (const [map, key] of [[byClean, batch], [byLook, look(batch)]]) {
-        if (!map.has(key)) map.set(key, []);
-        map.get(key).push(entry);
+      for (const [map, keys] of [[byClean, batches], [byLook, new Set(batches.map(look))]]) {
+        for (const key of keys) {
+          if (!map.has(key)) map.set(key, []);
+          map.get(key).push(entry);
+        }
       }
     }
     return { byClean, byLook };
@@ -201,39 +250,61 @@
     if (!batch || (!String(strip.name ?? "").trim() && !String(strip.maker ?? "").trim())) {
       return { state: "INCOMPLETE", rows: [], why: [] };
     }
+    const exact = index.byClean.get(batch) || [];
+    const exactSet = new Set(exact);
+    const lookalikes = (index.byLook.get(look(batch)) || []).filter(entry => !exactSet.has(entry));
+    if (!exact.length && !lookalikes.length) return { state: "NOT_LISTED", rows: [], why: [] };
     const names = productTerms(strip.name);
-    const typedTokens = tokens(strip.name);
-    const typedShort = letterCount(typedTokens[0]) === 3 && !productStop.has(typedTokens[0]);
+    const label = brandLabel(strip.name);
+    const typedStrengths = strengths(strip.name);
+    const typedForms = forms(strip.name);
+    const immediate = /\bimmediate[ -]+release\b/i.test(strip.name);
     const makers = makerWords(strip.maker);
     const expiry = monthNumber(strip.expiry);
-    const normalized = look(batch);
-    const exact = index.byClean.get(batch) || [];
-    const lookalikes = (index.byLook.get(normalized) || []).filter(entry => entry.batch !== batch);
     const matches = [];
+    const confirmedMakers = new Set();
     for (const entry of [...exact, ...lookalikes]) {
-      const shortBrand = entry.shortBrands.some(word => typedTokens.includes(word));
-      const name = shortBrand || names.some(word => entry.names.includes(word)) ||
-        names.length > 0 && names.every(word => !word.includes(" ") &&
-          entry.names.some(other => !other.includes(" ") && oneEdit(word, other)));
+      const name = Boolean(label && (entry.labels.includes(label) || entry.brand === label ||
+        oneEdit(label, entry.brand) && /^\p{L}+$/u.test(label) && /^\p{L}+$/u.test(entry.brand))) ||
+        entry.products.some(product => productMatches(names, product));
+      const partial = entry.products.some(product => names.some(word => product.includes(word))) ||
+        letterCount(label) >= 3 && entry.labels.some(other => other.startsWith(label + " "));
       const maker = makers.some(word => entry.makers.has(word));
-      // A maker can confirm a pack when the product name is missing or generic.
-      const makerOnly = maker && !((names.length || typedShort) && (entry.names.length || entry.shortBrands.length));
-      const sameBatch = entry.batch === batch;
+      const makerOnly = maker && (!letterCount(label) || !entry.brand && !entry.labels.some(letterCount));
+      const sameBatch = exactSet.has(entry);
       const hasDates = expiry !== null && entry.expiry !== null;
       const conflict = hasDates && Math.abs(expiry - entry.expiry) > 1;
+      const wrongMaker = makers.length && entry.makers.size && !maker;
+      const wrongStrength = typedStrengths.size && entry.strengths.size &&
+        (typedStrengths.size === entry.strengths.size
+          ? [...typedStrengths].some(value => !entry.strengths.has(value))
+          : [...typedStrengths].every(value => !entry.strengths.has(value)));
+      const wrongForm = immediate && entry.modified ||
+        typedForms.some(Boolean) && entry.forms.some(Boolean) && !typedForms.some((form, i) => form && entry.forms[i]);
       const decision = strip.decisions?.[rowKey(entry.row)];
-      if (decision === "no" || (!decision && !sameBatch && !name && !maker)) continue;
+      if (decision === "no" || (!decision && !sameBatch && !name && !maker && !partial)) continue;
 
       let state = "LOOK";
-      if (decision === "yes") {
-        state = "FAILED";
-      } else if (sameBatch && !conflict && (name || (makerOnly && batch.length > 4))) {
+      if (decision === "yes" || sameBatch && !conflict && !wrongMaker && !wrongStrength && !wrongForm &&
+          (name || (makerOnly && batch.length > 4))) {
         state = entry.row.k === "fake" ? "FAKE" : "FAILED";
+        if (decision !== "yes" && !makers.length && entry.makers.size) confirmedMakers.add(entry);
       }
       matches.push({
         row: entry.row, state, batch: sameBatch ? "exact" : "similar",
-        name, maker, expiry: hasDates ? (conflict ? "different" : "close") : "missing",
+        name: name && !wrongStrength && !wrongForm, maker, expiry: hasDates ? (conflict ? "different" : "close") : "missing",
+        // Consumers can name the specific disagreement without repeating the matching rules.
+        conflicts: { name: !name, maker: Boolean(wrongMaker), strength: Boolean(wrongStrength), form: Boolean(wrongForm) },
       });
+    }
+    const makersToCompare = [...confirmedMakers];
+    if (makersToCompare.some(a => makersToCompare.some(b => ![...a.makers].some(word => b.makers.has(word))))) {
+      for (const match of matches) {
+        if (makersToCompare.some(entry => entry.row === match.row)) {
+          match.state = "LOOK";
+          match.conflicts.makers = true;
+        }
+      }
     }
     matches.sort((a, b) => rank[b.state] - rank[a.state]);
     const state = matches[0]?.state || "NOT_LISTED";
@@ -247,7 +318,9 @@
     const changed = [];
     for (const strip of strips) {
       const result = check(strip, after);
-      if (rank[result.state] > rank[check(strip, before).state]) changed.push({ strip, ...result });
+      const previous = check(strip, before);
+      const urgent = verdict => rank[verdict.state] >= rank.FAILED && verdict.rows.some(danger);
+      if (rank[result.state] > rank[previous.state] || urgent(result) && !urgent(previous)) changed.push({ strip, ...result });
     }
     return changed;
   }

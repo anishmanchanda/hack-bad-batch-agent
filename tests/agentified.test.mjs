@@ -19,7 +19,7 @@ const [html, listJSON, manifest, network] = await Promise.all([
   read("bad_batch.network.json").then(JSON.parse).then(value => new AgentNetwork(value, "bad_batch")),
 ]);
 const scope = { base: "https://anishmanchanda.github.io/hack-bad-batch-agent", network: "bad_batch" };
-const strip = { medicine: " Telmisartan ", batch: " GLB26001 ", maker: " J.K Print Packs ", expiry: " 2028-01 " };
+const strip = { medicine: " Telma Beta 50 ", batch: " GLB26001 ", maker: " J.K Print Packs ", expiry: " 2028-01 " };
 const calls = {
   check_batch: strip,
   check_shelf: { items: [strip, { medicine: "Crocin", batch: "ABC123" }] },
@@ -51,6 +51,12 @@ add.parentElement = medicines.parentElement = workspace;
 const saved = new Map();
 globalThis.document = document;
 globalThis.window = { addEventListener() {} };
+globalThis.history = {
+  state: null,
+  pushState(state) { this.state = state; },
+  replaceState(state) { this.state = state; },
+};
+globalThis.BroadcastChannel = undefined;
 Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true });
 globalThis.BadBatch = { ...match, ...scan };
 globalThis.BadBatchStore = {
@@ -108,7 +114,7 @@ test("the network validates and the manifest lists the site's actions", () => {
 test("the scripted front agent gets a succeeded receipt from the real batch tool", async () => {
   const model = new ScriptedModel([{ tool: "website_check_batch", arguments: strip }, { text: "The batch failed." }]);
   const ctx = context(model);
-  const result = await runAgent(ctx, ctx.frontMan, "Check Telmisartan GLB26001.", null, []);
+  const result = await runAgent(ctx, ctx.frontMan, "Check Telma Beta 50 GLB26001.", null, []);
   const [receipt] = model.toolResults(1);
   assert.equal(receipt.status, "succeeded");
   assert.equal(receipt.result.verdict, "failed");
