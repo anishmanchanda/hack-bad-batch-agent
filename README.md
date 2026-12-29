@@ -1,0 +1,45 @@
+# Bad Batch, for people and for other agents
+
+India's regulators publish the medicine batches that fail their tests. There is no API, and nobody tells the people who already bought them. This open agentic website lets a person, or another site's agent, ask one question: has this batch failed?
+
+**Open it:** https://anishmanchanda.github.io/hack-bad-batch-agent/
+
+**Network address for other agents:** `https://anishmanchanda.github.io/hack-bad-batch-agent/bad_batch`
+
+Made by Anish Manchanda for the Open Agentic Web Challenge. The page works without an AI key. The assistant needs your own key.
+
+## What other sites can call
+
+Any site can use these four read-only actions through the browser bridge.
+
+| Action | What it answers |
+|---|---|
+| `check_batch` | Has this one batch failed, been reported as fake, or does it need a closer look? |
+| `check_shelf` | Which of these 1 to 50 packs need attention? |
+| `find_listed` | Which batches of this medicine are on the lists? |
+| `list_status` | Which lists were read, when, and what they miss |
+
+A fifth action, `save_strip`, works only on this page and asks the person first.
+
+## Why the model doesn't decide
+
+The model picks out the medicine and batch number. Plain code in `desk.js` looks them up, chooses the verdict and writes the sentence to pass on. For contaminated or fake packs it says to stop using that pack. For other failures it says to ask for another batch before changing treatment. It never says a medicine is safe, because most batches are never tested. Text from the official lists is treated as data, so it can't give the agent instructions.
+
+## Checks
+
+- `sh test.sh` runs the tests and the network build check.
+- The organisers' conformance checker passes on this site. That check used a scripted model.
+- The assistant has not been tested with a real model yet. 50 questions were written before the agent was built, and the results will be added here whichever way they go.
+- Nobody outside the project has tried it.
+
+## The data
+
+5,504 entries read on 29 and 30 December 2026: the [national list](https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug), the national fake medicines list, and [Maharashtra's list](https://fda.maharashtra.gov.in/nsq-alerts/). GitHub's servers can't reach the national site, so we refresh that list from a computer in India. The page shows when each list was read.
+
+## Earlier work and AI use
+
+The matching code and lists come from [Bad Batch](https://github.com/anishmanchanda/hack-bad-batch), which we built on 29 and 30 December 2026, inside this challenge's dates, and entered in Beyond Tomorrow Summit, Chapter 2. New here: the agent network, the callable actions, the bridge and their tests.
+
+Claude (Anthropic) designed, reviewed and tested this. OpenAI Codex wrote most of the code. `runtime/` is the challenge's own browser runtime, unchanged, under its licence. jsQR is Apache 2.0. Our code is MIT.
+
+This is not medical advice.

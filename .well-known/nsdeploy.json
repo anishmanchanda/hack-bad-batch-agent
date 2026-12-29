@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "bad_batch",
+      "front_man": "batch_desk",
+      "aliases": [
+        "bad_batch",
+        "batch_desk"
+      ],
+      "url": "bad_batch"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

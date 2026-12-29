@@ -1,0 +1,72 @@
+{
+  "seed": 202611,
+  "printed": {
+    "passed": 5504,
+    "total": 5504,
+    "percent": 100,
+    "target": "100%",
+    "examples": []
+  },
+  "messy": {
+    "passed": 999,
+    "total": 1000,
+    "percent": 99.9,
+    "target": "98%",
+    "examples": [
+      {
+        "printed": {
+          "batch": "C014",
+          "name": "UV ETO SPF 50+ Sunscreen Lotion",
+          "maker": "Elegant Cosmed Pvt. Ltd. Plot No. 32& 33, Kuvadava, Rajkot-360023 Gujarat",
+          "source": "cdsco",
+          "listed": "2026-05"
+        },
+        "typed": {
+          "batch": "c0I4",
+          "name": "Uv eTO",
+          "maker": ""
+        },
+        "state": "NOT_LISTED"
+      }
+    ],
+    "failedOrFake": 149,
+    "look": 850
+  },
+  "exactText": {
+    "passed": 39,
+    "total": 1000,
+    "percent": 3.9,
+    "target": null,
+    "examples": [
+      {
+        "printed": "D 2720/24 -25",
+        "typed": "D272O/2425"
+      },
+      {
+        "printed": "CT51891",
+        "typed": "Ct-5I891"
+      },
+      {
+        "printed": "SP25411",
+        "typed": "Sp254i1"
+      },
+      {
+        "printed": "124",
+        "typed": "I2-4"
+      }
+    ]
+  },
+  "wrongProduct": {
+    "alerts": 0,
+    "total": 500,
+    "target": 0,
+    "examples": []
+  },
+  "replay": {
+    "warnedInListingMonth": 200,
+    "total": 200,
+    "target": 200,
+    "setAsideEarlierBatch": 122,
+    "examples": []
+  }
+}

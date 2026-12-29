@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "bad_batch"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

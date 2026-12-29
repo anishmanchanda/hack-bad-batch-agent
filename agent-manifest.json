@@ -1,0 +1,80 @@
+{
+  "brand": "Bad Batch Assistant",
+  "networks": [
+    {
+      "name": "bad_batch",
+      "front_man": "batch_desk",
+      "hocon": "./bad_batch.network.json",
+      "description": "Check printed medicine batches against official Indian quality alerts.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Has Telmisartan batch GLB26001 failed a test?",
+        "Coldrif syrup SR-13 ghar pe hai, kya karun?",
+        "Which batches of pantoprazole failed recently?",
+        "Check these: Amlodipine T2506178, Crocin ABC123",
+        "Is it safe to take Crocin with alcohol?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "bad_batch",
+    "front_man": "batch_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#07554e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "bad_batch",
+        "front_man": "batch_desk",
+        "aliases": [
+          "bad_batch",
+          "batch_desk"
+        ],
+        "url": "bad_batch"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_batch",
+      "check_shelf",
+      "find_listed",
+      "list_status",
+      "save_strip"
+    ]
+  }
+}
