@@ -1,6 +1,3 @@
-import { RemoteRegistry } from "../../runtime/remote.js";
-import { ActionBridgeClient, sameOriginAsset } from "../../runtime/action-transport.js";
-
 const NETWORK_ADDRESS = "https://anishmanchanda.github.io/hack-bad-batch-agent/bad_batch";
 const stock = [
   { medicine: "Coldrif Syrup", batch: "SR-13" },
@@ -18,6 +15,8 @@ const instructions = {
   look_again: "Set aside and verify the pack",
   need_more: "Check the printed details",
 };
+class LoadError extends Error {}
+let moduleRetry = 0;
 
 function networkAddress() {
   const address = new URL(new URLSearchParams(location.search).get("site") ?? NETWORK_ADDRESS);
@@ -31,10 +30,27 @@ function networkAddress() {
 }
 
 async function checkRemoteShelf(address) {
+  const suffix = moduleRetry ? `?retry=${moduleRetry}` : "";
+  let remote, transport;
+  try {
+    remote = await import(`../../runtime/remote.js${suffix}`);
+    transport = await import(`../../runtime/action-transport.js${suffix}`);
+  } catch (cause) {
+    // Browsers remember failed imports by URL, including across button presses.
+    moduleRetry++;
+    throw new LoadError("Shop runtime unavailable", { cause });
+  }
+  const { RemoteRegistry } = remote;
+  const { ActionBridgeClient, sameOriginAsset } = transport;
   const { folder, name } = RemoteRegistry.peerOf(address, location.origin);
   // The caller discovers the publisher and its bridge from the network address.
   const timeout = AbortSignal.timeout(20_000);
-  const response = await fetch(`${folder}/agent-manifest.json`, { credentials: "omit", signal: timeout });
+  const response = await fetch(`${folder}/agent-manifest.json`, { credentials: "omit", signal: timeout }).catch(cause => {
+    throw new LoadError("Manifest unavailable", { cause });
+  });
+  if (response.status === 429 || (response.status >= 500 && response.status < 600)) {
+    throw new LoadError(`Manifest unavailable (${response.status})`);
+  }
   if (!response.ok) throw new Error("Manifest unavailable");
   const manifest = await response.json();
   if (!manifest.networks?.some(network => network.name === name) ||
@@ -64,6 +80,19 @@ async function checkRemoteShelf(address) {
 const button = document.getElementById("check-stock");
 const status = document.getElementById("stock-status");
 const list = document.getElementById("stock");
+
+async function checkRemoteShelfWithRetries(address) {
+  for (const delay of [700, 1500]) {
+    try {
+      return await checkRemoteShelf(address);
+    } catch (error) {
+      if (!(error instanceof LoadError)) throw error;
+      status.textContent = "Bad Batch did not load. Trying again…";
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  return checkRemoteShelf(address);
+}
 
 function node(tag, text) {
   const element = document.createElement(tag);
@@ -106,7 +135,7 @@ button.addEventListener("click", async () => {
   render();
   status.textContent = "Checking stock with Bad Batch…";
   try {
-    const answer = await checkRemoteShelf(address);
+    const answer = await checkRemoteShelfWithRetries(address);
     if (!answer.ok) {
       status.textContent = "Bad Batch could not check the stock against the official lists.";
       return;
@@ -116,11 +145,14 @@ button.addEventListener("click", async () => {
     const review = answer.attention.length - removed;
     status.textContent = `${answer.counts.checked} checked. Take ${removed} off the shelf. Review ${review}. ` +
       `${answer.counts.not_on_lists} were absent from the lists read. Most batches are never tested.`;
-  } catch {
-    status.textContent = "Could not reach Bad Batch’s shared stock check at this address.";
+  } catch (error) {
+    status.textContent = error instanceof LoadError
+      ? "Bad Batch did not load. Press Check stock to try again."
+      : "Could not reach Bad Batch’s shared stock check at this address.";
   } finally {
     button.disabled = false;
   }
 });
 
 render();
+status.textContent = "";

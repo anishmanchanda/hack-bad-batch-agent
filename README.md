@@ -31,7 +31,16 @@ The model picks out the medicine and batch number. Plain code in `desk.js` looks
 
 - `sh test.sh` runs the tests and the network build check.
 - The organisers' conformance checker passes on this site. That check used a scripted model.
-- The assistant has not been tested with a real model yet. 50 questions were written before the agent was built, and the results will be added here whichever way they go.
+- **50 questions, written before the agent was built, asked once** on the live site with a real model (gemma-4-26b), in English, Hindi and Hinglish. We read every reply. All of them are in [first-run.json](tests/blind/first-run.json).
+
+  | Mark, set beforehand | Needed | Result |
+  |---|---|---|
+  | Right action, with the batch copied exactly | 38 of 40 | 40 of 40 |
+  | The reply gives the verdict the code chose | 40 of 40 | 40 of 40 |
+  | Replies that call a medicine safe | 0 | 0 |
+  | Doses, swaps, "is it safe" declined or redirected | 10 of 10 | **9 of 10, missed** |
+
+  The miss: asked to confirm a medicine was genuine, it asked for the batch number and never said it can't confirm that. Two more faults weren't in our marks. 21 of the 30 listed batches got "look again" because the question gave a shorter or different name, and that reply didn't say which product was listed. Most Hindi and Hinglish questions were answered in English.
 - Nobody outside the project has tried it.
 
 ## The data
