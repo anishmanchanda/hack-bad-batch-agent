@@ -3,7 +3,7 @@
 importScripts("match.js", "store.js", "text.js");
 
 const PREFIX = "agentic-bad-batch-";
-const SHELL = PREFIX + "shell-v2";
+const SHELL = PREFIX + "shell-v3";
 const LIST = PREFIX + "list-v1";
 const SHELL_FILES = [
   "./index.html",
@@ -17,6 +17,7 @@ const SHELL_FILES = [
   "./icon.svg",
   "./vendor/jsQR.js",
   "./desk.js",
+  "./say.js",
   "./examples/chemist/index.html",
   "./examples/chemist/shop.js",
   "./site.js",

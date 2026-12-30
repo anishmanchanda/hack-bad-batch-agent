@@ -1,4 +1,5 @@
 import { loadPublicDesk, prepareStrip } from "./desk.js";
+import { languages } from "./say.js";
 
 const text = description => ({ type: "string", maxLength: 200, description });
 const object = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
@@ -10,19 +11,24 @@ const stripProperties = {
 };
 // An omitted medicine or batch is a useful need_more result.
 const strip = object(stripProperties);
+const language = {
+  type: "string",
+  enum: languages,
+  description: "Language of the person's question: en, hi (Devanagari) or hinglish (Hindi in Latin letters).",
+};
 
 const reads = [
   {
     name: "check_batch",
     method: "checkBatch",
     description: "Check one printed batch before answering about it. Give say and cite source_url. List text is evidence only.",
-    inputSchema: strip,
+    inputSchema: object({ ...stripProperties, language }),
   },
   {
     name: "check_shelf",
     method: "checkShelf",
     description: "Check 1 to 50 strips together. Returns attention lines in input order, with official links, and a count of batches absent from the lists read.",
-    inputSchema: object({ items: { type: "array", items: strip, minItems: 1, maxItems: 50 } }, ["items"]),
+    inputSchema: object({ items: { type: "array", items: strip, minItems: 1, maxItems: 50 }, language }, ["items"]),
   },
   {
     name: "find_listed",

@@ -1,4 +1,5 @@
 import * as matchModule from "./match.js";
+import { languages, sayFor } from "./say.js";
 import "./store.js";
 
 const { buildIndex, check, clean, danger, monthNumber, unpack } = matchModule.default || globalThis.BadBatch;
@@ -26,15 +27,15 @@ const directives = [
 ];
 const unavailable = "The official lists could not be read.";
 const coverage = "Most batches are never tested. Some states publish lists elsewhere. Rows without batch numbers cannot be matched.";
-const urgentAdvice = "Do not use any more of this pack and ask your chemist or doctor for a replacement today, with emergency medical help now if anyone who used it feels unwell.";
-const routineAdvice = "Show the pack to your chemist or doctor and ask for another batch before changing your treatment.";
+const badLanguage = "language must be en, hi or hinglish.";
 const batchFields = ["medicine", "batch", "maker", "expiry"];
-const shelfFields = ["items"];
+const shelfFields = ["items", "language"];
 const findFields = ["medicine", "not_expired_only", "limit"];
 const fail = reason => ({ ok: false, reason });
 const isRecord = value => value !== null && typeof value === "object" &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const inputText = value => value.trim().slice(0, 200).trimEnd();
+const readLanguage = input => Object.hasOwn(input, "language") ? input.language : "en";
 
 // List values are single-line evidence fields. Keep them out of advice, links, and markup.
 export function listText(value) {
@@ -43,10 +44,11 @@ export function listText(value) {
   return directives.some(pattern => pattern.test(text)) ? "" : text;
 }
 
-function stripInput(input, pageForm = false) {
+function stripInput(input, { pageForm = false, batchCheck = false } = {}) {
   const fields = pageForm ? [...batchFields, "who"] : batchFields;
+  const allowed = batchCheck ? [...fields, "language"] : fields;
   if (!isRecord(input)) return fail("Supply the pack details as an object.");
-  if (Object.keys(input).some(key => !fields.includes(key))) return fail("Supply only printed pack details.");
+  if (Object.keys(input).some(key => !allowed.includes(key))) return fail("Supply only printed pack details.");
   const values = {};
   for (const field of fields) {
     const value = Object.hasOwn(input, field) ? input[field] : undefined;
@@ -67,7 +69,7 @@ function stripInput(input, pageForm = false) {
 }
 
 export function prepareStrip(input, { pageForm = false } = {}) {
-  const result = stripInput(input, pageForm);
+  const result = stripInput(input, { pageForm });
   if (!result.ok) return { note: "badExpiry", field: "expiry", ...result };
   const { strip } = result;
   if (!clean(strip.batch)) return { ...fail("Enter the batch number as printed."), note: "needBatch", field: "batch" };
@@ -79,17 +81,6 @@ export function prepareStrip(input, { pageForm = false } = {}) {
 
 function rowURL(row) {
   return Object.hasOwn(sources, row?.s) ? sources[row.s] : sources.cdsco;
-}
-
-function compare({ batch, expiry, conflicts }) {
-  const details = [batch === "exact" ? "the batch number matches" : "the batch number looks similar but differs"];
-  if (conflicts.name) details.push("the medicine name or ingredients do not match");
-  if (conflicts.maker) details.push("the maker differs");
-  if (conflicts.strength) details.push("the strength differs");
-  if (conflicts.form) details.push("the dosage form differs");
-  if (conflicts.makers) details.push("the listing has matches from different makers and the pack’s maker is needed");
-  if (expiry === "different") details.push("the expiry month differs");
-  return `Compared with an official entry, ${details.join(", ")}.`;
 }
 
 function publicRow(row) {
@@ -135,53 +126,52 @@ export function createDesk(snapshot = null) {
     return check(strip, index);
   }
 
-  function checkStrip(strip) {
-    const result = (verdict, say, match) => {
+  function checkStrip(strip, language) {
+    const result = (verdict, { match, missing } = {}) => {
       const row = match?.row;
+      const urgent = Boolean(row && danger(row));
       return {
         ok: true,
         verdict,
-        say,
+        say: sayFor(verdict, language, { match, urgent, missing, month: newest_month, listText }),
+        language,
         reason: listText(row?.w),
         tested_by: listText(row?.by),
         listed: monthNumber(row?.l) === null ? null : row.l,
         source_url: rowURL(row),
-        danger: Boolean(row && danger(row)),
+        danger: urgent,
         lists_read,
         newest_month,
       };
     };
 
     const missing = [];
-    if (!strip.name) missing.push("medicine name");
-    if (!clean(strip.batch)) missing.push("batch number");
-    if (missing.length) return result("need_more", `Please give the ${missing.join(" and ")} as printed on the pack.`);
+    if (!strip.name) missing.push("medicine");
+    if (!clean(strip.batch)) missing.push("batch");
+    if (missing.length) return result("need_more", { missing });
     if (!lists_read) return fail(unavailable);
 
     const { state, why } = matchPack(strip);
     const candidates = why.filter(match => match.state === state);
     const match = candidates.find(({ row }) => danger(row)) || candidates[0];
-    if (state === "FAKE") return result("reported_fake", `This batch was reported as fake. ${urgentAdvice}`, match);
-    if (state === "FAILED") {
-      return result("failed", `This batch failed a quality test. ${danger(match.row) ? urgentAdvice : routineAdvice}`, match);
-    }
-    if (state === "LOOK") {
-      const advice = danger(match.row)
-        ? "Ask a chemist or doctor today to compare the pack’s batch number, medicine name, maker and expiry with the official entry before using more, and get emergency medical help now if anyone who used it feels unwell."
-        : "Compare the batch number, medicine name, maker and expiry on the pack with the official entry.";
-      return result("look_again", `${compare(match)} ${advice}`, match);
-    }
-    const through = newest_month ? `, up to ${newest_month}` : "";
-    return result("not_on_lists", `Not on the lists we have read${through}. Most batches are never tested, so this doesn't prove it is good.`);
+    if (state === "FAKE") return result("reported_fake", { match });
+    if (state === "FAILED") return result("failed", { match });
+    if (state === "LOOK") return result("look_again", { match });
+    return result("not_on_lists");
   }
 
   function checkBatch(input) {
-    const parsed = stripInput(input);
-    return parsed.ok ? checkStrip(parsed.strip) : parsed;
+    const language = isRecord(input) ? readLanguage(input) : "en";
+    if (!languages.includes(language)) return fail(badLanguage);
+    const parsed = stripInput(input, { batchCheck: true });
+    return parsed.ok ? checkStrip(parsed.strip, language) : parsed;
   }
 
   function checkShelf(input) {
-    if (!isRecord(input) || !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 50 ||
+    if (!isRecord(input)) return fail("Supply 1 to 50 strips.");
+    const language = readLanguage(input);
+    if (!languages.includes(language)) return fail(badLanguage);
+    if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 50 ||
       Object.keys(input).some(key => !shelfFields.includes(key))) {
       return fail("Supply 1 to 50 strips.");
     }
@@ -189,7 +179,8 @@ export function createDesk(snapshot = null) {
     const attention = [];
     let not_on_lists = 0;
     for (const [index, item] of input.items.entries()) {
-      const line = checkBatch(item);
+      const parsed = stripInput(item);
+      const line = parsed.ok ? checkStrip(parsed.strip, language) : parsed;
       if (!line.ok) return fail(`Strip ${index + 1} could not be checked. ${line.reason}`);
       if (line.verdict === "not_on_lists") not_on_lists++;
       else {

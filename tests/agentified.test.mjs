@@ -21,8 +21,8 @@ const [html, listJSON, manifest, network] = await Promise.all([
 const scope = { base: "https://anishmanchanda.github.io/hack-bad-batch-agent", network: "bad_batch" };
 const strip = { medicine: " Telma Beta 50 ", batch: " GLB26001 ", maker: " J.K Print Packs ", expiry: " 2028-01 " };
 const calls = {
-  check_batch: strip,
-  check_shelf: { items: [strip, { medicine: "Crocin", batch: "ABC123" }] },
+  check_batch: { ...strip, language: "hi" },
+  check_shelf: { items: [strip, { medicine: "Crocin", batch: "ABC123" }], language: "hinglish" },
   find_listed: { medicine: "Pantoprazole", not_expired_only: false, limit: 1 },
   list_status: {},
 };
@@ -148,12 +148,27 @@ test("a bridge caller gets exactly the four public reads and the same results", 
     assert.equal(action.availability, "bridge");
     assert.deepEqual(bridge.entries.get(action.ref).callerOrigins, ["*"]);
   }
+  const languageSchema = {
+    type: "string",
+    enum: ["en", "hi", "hinglish"],
+    description: "Language of the person's question: en, hi (Devanagari) or hinglish (Hindi in Latin letters).",
+  };
+  for (const catalog of [offered, registry.catalog(scope)]) {
+    for (const name of ["check_batch", "check_shelf"]) {
+      const action = catalog.find(entry => entry.name === name);
+      assert.deepEqual(action.inputSchema.properties.language, languageSchema);
+      assert.ok(!action.inputSchema.required.includes("language"));
+    }
+  }
   const ctx = context(undefined, bridge, false);
   const { toolByName } = await buildToolTable(ctx, network.getAgentSpec("batch_desk"), [], null);
   assert.equal(toolByName.has("website_save_strip"), false);
   for (const [name, input] of Object.entries(calls)) {
     const remote = await dispatchToolCall(ctx, toolByName.get("website_" + name), input, null, []);
+    assert.equal(remote.status, "succeeded");
     assert.deepEqual(remote.result, (await call(name, input)).result);
+    if (name === "check_batch") assert.match(remote.result.say, /^यह बैच सरकारी गुणवत्ता जाँच में फेल हुआ है।/u);
+    if (name === "check_shelf") assert.match(remote.result.attention[0].say, /^Yeh batch sarkari quality test mein fail hua hai\./);
   }
   assert.equal(requests, 1);
 });

@@ -55,6 +55,7 @@ function page(overrides = {}) {
   });
   const run = code => vm.runInContext(code, context);
   run(fs.readFileSync("store.js", "utf8"));
+  run(fs.readFileSync("say.js", "utf8").replace(/^export /gm, ""));
   const deskSource = fs.readFileSync("desk.js", "utf8")
     .replace(/^import .*;\n/gm, "")
     .replace(/^export /gm, "")

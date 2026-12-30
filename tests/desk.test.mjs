@@ -44,7 +44,7 @@ test("Coldrif SR-13 returns the hazard advice from the matching official row", (
 
 test("look-again advice identifies the actual conflicts without repeating pack text", () => {
   for (const [input, conflict] of [
-    [{ medicine: "Telmisartan", batch: "18250527" }, /medicine name or ingredients do not match/],
+    [{ medicine: "Telmisartan", batch: "18250527" }, /This batch number is on the failed list for “Telmisartan 40 mg and Amlodipine 5 mg Tablets IP”/],
     [{ medicine: "Coldrif Syrup", batch: "SR-13", maker: "Glenmark" }, /maker differs/],
     [{ medicine: "Paracetamol 650 mg", batch: "PCTJ26008", maker: "Vivek" }, /strength differs/],
     [{ medicine: "Coldrif Tablets", batch: "SR-13", maker: "Sresan" }, /dosage form differs/],
