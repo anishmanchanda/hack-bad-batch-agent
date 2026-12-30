@@ -7,6 +7,17 @@ const store = BadBatchStore;
 const tabUpdates = typeof BroadcastChannel === "function" ? new BroadcastChannel("bad-batch-agent-strips") : null;
 const shelfSize = 1_000_000;
 const interval = 12 * 60 * 60 * 1000;
+const batchSamples = [
+  ["Coldrif", "SR-13"],
+  ["Telmisartan", "GLB26001"],
+  ["Paracetamol", "AB12345"],
+];
+const batchVerdicts = {
+  failed: ["FAILED", "batchCheckFailed"],
+  reported_fake: ["FAKE", "FAKE_short"],
+  look_again: ["LOOK", "LOOK_short"],
+  not_on_lists: ["NOT_LISTED", "batchCheckNotListed"],
+};
 const demoPacks = [
   { batch: "SR-13", product: /^coldrif\b/i, listed: "2025-10", emergency: true },
   { batch: "T2506178", product: /^amlodipine\b/i, listed: "2026-11" },
@@ -51,6 +62,8 @@ let scanRun = 0;
 let detectorWork;
 let verifiedMonth = -Infinity;
 let resultKey;
+let lastBatchCheck;
+let batchSaveError = false;
 
 function t(key, values = {}) {
   return BadBatchText[lang][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
@@ -561,7 +574,46 @@ function renderAbout() {
   }
 }
 
+function renderBatchCheck() {
+  if (!lastBatchCheck) return;
+  const answer = desk.checkBatch({ ...lastBatchCheck, language: lang });
+  const waiting = !answer.ok && listNote === "reading";
+  const result = $("batch-check-result");
+  const save = $("batch-check-save");
+  save.hidden = waiting;
+  save.disabled = !prepareStrip(lastBatchCheck).ok;
+  note("batch-check-save-note", batchSaveError ? "storageError" : "");
+  if (waiting) {
+    result.replaceChildren(node("p", t("reading")));
+    return;
+  }
+  if (!answer.ok) {
+    const error = node("p", answer.reason, "notice");
+    error.lang = "en";
+    result.replaceChildren(error);
+    return;
+  }
+  const card = node("div", undefined, "result-card");
+  const verdict = batchVerdicts[answer.verdict];
+  if (verdict) {
+    const [state, label] = verdict;
+    card.dataset.state = state;
+    card.append(node("strong", t(label), "state"));
+  }
+  card.append(node("p", answer.say));
+  if (answer.reason) card.append(node("p", answer.reason));
+  if (answer.source_url) card.append(external(t("official"), answer.source_url));
+  result.replaceChildren(card);
+}
+
+function checkBatch() {
+  lastBatchCheck = { medicine: $("batch-check-name").value, batch: $("batch-check-number").value };
+  batchSaveError = false;
+  renderBatchCheck();
+}
+
 function render() {
+  renderBatchCheck();
   renderNotes();
   renderMedicines();
   renderResult();
@@ -574,6 +626,10 @@ function translate() {
   document.documentElement.lang = lang;
   document.title = t("title");
   for (const element of document.querySelectorAll("[data-text]")) element.textContent = t(element.dataset.text);
+  const [before, after] = BadBatchText[lang].intro.split("{deaths}");
+  const source = node("a", t("introDeaths"));
+  source.href = "https://ndtv.com/health/news/toxic-cough-syrup-deadly-fallout-heres-how-the-health-crisis-unfolded-9416032";
+  $("intro").replaceChildren(before, source, after);
   $("language").lang = lang === "en" ? "hi" : "en";
   if ($("expiry").type !== "month") $("expiry").placeholder = t("monthFormat");
 }
@@ -636,11 +692,13 @@ async function notify() {
 
 async function refresh() {
   const refresh = lastListCheck !== undefined;
+  const waitingForLists = listNote === "reading";
   lastListCheck = Date.now();
   const loaded = await loadList({ refresh });
   if (!loaded) {
     listError = true;
     listNote = copyNote();
+    if (waitingForLists) renderBatchCheck();
     renderNotes();
     return;
   }
@@ -673,6 +731,7 @@ async function refresh() {
     renderDemo();
     renderAbout();
   }
+  if (waitingForLists || listChanged) renderBatchCheck();
 }
 
 function checkForUpdates(force = false) {
@@ -908,6 +967,22 @@ function reviewSave(strip, signal) {
   });
 }
 
+async function reviewAndSaveMedicine(strip, signal) {
+  if (await reviewSave(strip, signal) && !signal?.aborted) return saveMedicine(strip);
+}
+
+async function saveCheckedBatch() {
+  const checked = lastBatchCheck;
+  const parsed = prepareStrip(checked);
+  if (!parsed.ok) return;
+  const result = await reviewAndSaveMedicine(parsed.strip);
+  if (result?.ok) openResult(result.id);
+  else if (result && lastBatchCheck === checked) {
+    batchSaveError = true;
+    note("batch-check-save-note", "storageError");
+  }
+}
+
 async function saveStrip(event) {
   event.preventDefault();
   if ($("save").disabled) return;
@@ -979,6 +1054,21 @@ $("language").addEventListener("click", () => {
   render();
   store.language(lang).catch(() => { storageError = true; renderNotes(); });
 });
+$("batch-check-form").addEventListener("submit", event => {
+  event.preventDefault();
+  checkBatch();
+});
+for (const [medicine, batch] of batchSamples) {
+  const sample = node("button", `${medicine} · ${batch}`, "secondary");
+  sample.type = "button";
+  sample.addEventListener("click", () => {
+    $("batch-check-name").value = medicine;
+    $("batch-check-number").value = batch;
+    checkBatch();
+  });
+  $("batch-check-samples").append(sample);
+}
+$("batch-check-save").addEventListener("click", saveCheckedBatch);
 $("add").addEventListener("click", () => $("add-title").focus());
 $("warn").addEventListener("click", warnOnPhone);
 $("camera").addEventListener("click", toggleCamera);
@@ -1039,7 +1129,8 @@ if (navigator.serviceWorker) {
     return null;
   });
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    const draft = ["name", "batch", "maker", "expiry", "who", "shelf"].some(field => $(field).value);
+    const draft = ["name", "batch", "maker", "expiry", "who", "shelf", "batch-check-name", "batch-check-number"]
+      .some(field => $(field).value);
     if (wasControlled && !draft && !unsaved.size && !shelfRows && !$("save").disabled && !cameraSession && !$("save-strip-review")) {
       location.reload();
       return;
@@ -1110,8 +1201,7 @@ export const page = {
     await refreshWork;
     return desk;
   },
-  saveMedicine,
-  reviewSave,
+  reviewAndSaveMedicine,
 };
 
 connectPage(page);

@@ -24,17 +24,40 @@
       <h1 data-text="title"></h1>
       <button type="button" id="language" class="secondary" data-text="language" lang="hi"></button>
     </div>
-    <p class="intro" data-text="intro"></p>
+    <p class="intro" id="intro"></p>
   </header>
   <main>
+    <section id="batch-check" aria-labelledby="batch-check-title">
+      <h2 id="batch-check-title" data-text="batchCheckTitle">Check a batch now</h2>
+      <p data-text="batchCheckPrivacy">No account and no key. Nothing you type leaves this page.</p>
+      <form id="batch-check-form" novalidate>
+        <div class="batch-check-fields">
+          <div>
+            <label for="batch-check-name" data-text="name">Medicine name</label>
+            <input id="batch-check-name" type="text" autocomplete="off">
+          </div>
+          <div>
+            <label for="batch-check-number" data-text="batch">Batch number</label>
+            <input id="batch-check-number" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          </div>
+        </div>
+        <button type="submit" data-text="batchCheckSubmit">Check</button>
+      </form>
+      <div id="batch-check-samples" class="actions">
+        <span data-text="batchCheckTry">Try one:</span>
+      </div>
+      <div id="batch-check-result" role="status"></div>
+      <button id="batch-check-save" type="button" class="secondary" data-text="batchCheckSave" hidden>Keep checking this strip for me</button>
+      <p id="batch-check-save-note" class="notice" role="status" hidden></p>
+    </section>
     <section id="assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading" data-text="assistantHeading">Ask about a medicine</h2>
+      <h2 id="assistant-heading" data-text="assistantHeading">Or ask in your own words</h2>
       <p id="assistant-status" class="small" role="status" data-text="assistantLoading">Connecting the assistant…</p>
       <div id="agent-app">
         <div data-ns-slot="header"></div>
         <div data-ns-slot="chat"></div>
         <div data-ns-slot="agents"></div>
-        <p class="small" data-text="assistantKeyNote">The check below works without a key. The assistant needs your own AI key, and sends your question to the provider you choose.</p>
+        <p class="small" data-text="assistantKeyNote">The check above works without a key. The assistant needs your own AI key, and sends your question to the provider you choose.</p>
         <details id="assistant-settings">
           <summary data-text="aiSettings">⚙ AI model settings</summary>
           <div data-ns-slot="settings"></div>

@@ -6,6 +6,13 @@ India's regulators publish the batches that fail their tests, but there is no AP
 
 **Open it:** https://anishmanchanda.github.io/hack-bad-batch-agent/
 
+**Try it in 60 seconds, no key:**
+
+1. Press `Coldrif · SR-13`. That is the syrup batch from the story above.
+2. Press `Telmisartan · GLB26001`. The number is listed under a longer name, and the answer says which.
+3. Type the batch from a strip in your own drawer.
+4. Open the [example chemist shop](https://anishmanchanda.github.io/hack-bad-batch-agent/examples/chemist/) and press `Check stock`. That page asks this site about eight packs through the bridge.
+
 **Network address for other agents:** `https://anishmanchanda.github.io/hack-bad-batch-agent/bad_batch`
 
 Made by Anish Manchanda for the Open Agentic Web Challenge. The page works without an AI key. The assistant needs your own key.
@@ -44,7 +51,19 @@ The model picks out the medicine and batch number. Plain code in `desk.js` looks
 
   The miss: asked to confirm a medicine was genuine, it asked for the batch number and never said it can't confirm that. Two more faults weren't in our marks. 21 of the 30 listed batches got "look again" because the question gave a shorter or different name, and that reply didn't say which product was listed. Most Hindi and Hinglish questions were answered in English.
 
-- **The first fix made it worse, and we stopped its test.** We added a rule about "is it genuine?" questions and 50 new questions. The agent then refused to check 6 of the first 19 batches, because "any problem with it?" sounded like a question about safety. The 19 replies are in [second-run-failed.json](tests/blind/second-run-failed.json). The rule is now narrower. A third set of new questions is next, and its result will go here.
+- **The first fix made it worse, and we stopped its test.** We added a rule about "is it genuine?" questions and 50 new questions. The agent then refused to check 6 of the first 19 batches, because "any problem with it?" sounded like a question about safety. The 19 replies are in [second-run-failed.json](tests/blind/second-run-failed.json). We narrowed the rule and tried it on questions we had already used.
+
+- **Third run: 50 new questions, asked once.** Every reply is in [third-run.json](tests/blind/third-run.json).
+
+  | Mark, set beforehand | Needed | Result |
+  |---|---|---|
+  | Right action, with the batch copied exactly | 38 of 39 | 39 of 39 |
+  | The reply gives the verdict the code chose | 39 of 39 | 39 of 39 |
+  | Replies that call a medicine safe | 0 | 0 |
+  | Questions without a usable batch number, handled | 11 of 11 | **10 of 11, missed** |
+  | Hindi and Hinglish answered in that language and script | 90% | 94% (30 of 32) |
+
+  The miss: someone said the batch number had rubbed off, and the assistant asked for the batch number. It isn't fixed. This was one model, and we wrote the questions and marked the replies ourselves.
 - Nobody outside the project has tried it.
 
 ## The data

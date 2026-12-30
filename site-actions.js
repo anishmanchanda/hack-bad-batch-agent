@@ -74,10 +74,8 @@ export function registerActions(actions) {
       const parsed = prepareStrip(input);
       if (!parsed.ok) return { ok: false, reason: parsed.reason };
       if (!page) return { ok: false, reason: "Open the Bad Batch page to save a strip." };
-      if (signal?.aborted || !await page.reviewSave(parsed.strip, signal) || signal?.aborted) {
-        return { ok: false, reason: "The strip was not saved because the person did not confirm." };
-      }
-      return page.saveMedicine(parsed.strip);
+      return await page.reviewAndSaveMedicine(parsed.strip, signal) ??
+        { ok: false, reason: "The strip was not saved because the person did not confirm." };
     },
   });
 }

@@ -17,21 +17,37 @@ const saved = { id: "pack", name: "Coldrif", batch: "SR-13", expiry: "2027-04", 
 
 function page(overrides = {}) {
   const tags = new Map();
-  function element() {
+  function element(tag) {
     return {
-      children: [], dataset: {}, value: "", textContent: "", hidden: false, events: {},
+      tag, children: [], dataset: {}, value: "", textContent: "", hidden: false, events: {},
       addEventListener(type, handler) { this.events[type] = handler; },
       replaceChildren(...items) { this.children = items; this.renders = (this.renders || 0) + 1; },
       append(...items) { this.children.push(...items); },
       setAttribute() {}, focus() { document.activeElement = this; }, reset() {},
-      contains(node) { return this === node || this.children.some(child => child.contains(node)); },
+      contains(node) { return this === node || this.children.some(child => child.contains?.(node)); },
+      set innerHTML(value) { assert.fail("Page content must use DOM nodes: " + value); },
     };
   }
   const document = {
-    ...element(), documentElement: {},
-    createElement: element, querySelectorAll: () => [],
+    ...element(), documentElement: {}, body: element("body"),
+    createElement(tag) {
+      const node = element(tag);
+      if (tag === "dialog") {
+        node.showModal = () => { node.open = true; };
+        node.close = value => {
+          node.returnValue = value;
+          node.open = false;
+          node.events.close();
+        };
+        node.remove = () => {
+          this.body.children = this.body.children.filter(child => child !== node);
+        };
+      }
+      return node;
+    },
+    querySelectorAll: () => [],
     getElementById(id) {
-      if (id === "save-strip-review") return null;
+      if (id === "save-strip-review") return document.body.children.find(child => child.id === id) ?? null;
       if (!tags.has(id)) tags.set(id, element());
       return tags.get(id);
     },
@@ -75,6 +91,125 @@ function page(overrides = {}) {
     ${appSource}`);
   return { run, get: document.getElementById, context, history, window, document };
 }
+
+test("the first section has a submit form and a status region", () => {
+  const html = fs.readFileSync("index.html", "utf8");
+  assert.match(html, /<main>\s*<section id="batch-check"/);
+  const form = html.match(/<form id="batch-check-form"[^>]*>([\s\S]*?)<\/form>/)[1];
+  assert.match(form, /<input id="batch-check-name" type="text"/);
+  assert.match(form, /<input id="batch-check-number" type="text"/);
+  assert.match(form, /<button type="submit"/);
+  assert.match(html, /id="batch-check-result" role="status"/);
+});
+
+test("each sample fills both fields and checks the shipped list locally", () => {
+  const publicSnapshot = match.unpack(JSON.parse(fs.readFileSync("data/list.json", "utf8")));
+  const { run, get } = page({ publicSnapshot, fetch: () => assert.fail("Checking must use the loaded list") });
+  run("showList(publicSnapshot)");
+  const samples = get("batch-check-samples").children;
+  const expected = [
+    ["Coldrif", "SR-13", "FAILED", "Failed a government test"],
+    ["Telmisartan", "GLB26001", "LOOK", "Look again"],
+    ["Paracetamol", "AB12345", "NOT_LISTED", "Not on the lists we read"],
+  ];
+  assert.equal(samples.length, expected.length);
+  for (const [i, [medicine, batch, state, label]] of expected.entries()) {
+    assert.equal(samples[i].textContent, `${medicine} · ${batch}`);
+    samples[i].events.click();
+    assert.equal(get("batch-check-name").value, medicine);
+    assert.equal(get("batch-check-number").value, batch);
+    const [card] = get("batch-check-result").children;
+    assert.equal(card.dataset.state, state);
+    assert.equal(card.children[0].tag, "strong");
+    assert.equal(card.children[0].textContent, label);
+    const answer = run('desk.checkBatch({ ...lastBatchCheck, language: "en" })');
+    assert.equal(card.children[1].textContent, answer.say);
+    if (answer.reason) assert.equal(card.children[2].textContent, answer.reason);
+    assert.equal(card.children.at(-1).href, answer.source_url);
+  }
+});
+
+test("changing language redraws the last check and the linked story", () => {
+  const { run, get } = page({ BadBatchStore: {} });
+  run("showList(snapshot); translate()");
+  const intro = get("intro");
+  assert.equal(intro.children[1].textContent, "19 child deaths");
+  assert.equal(intro.children[1].href, "https://ndtv.com/health/news/toxic-cough-syrup-deadly-fallout-heres-how-the-health-crisis-unfolded-9416032");
+  get("batch-check-samples").children[0].events.click();
+  get("batch-check-name").value = "Another medicine";
+  get("language").events.click();
+  const [card] = get("batch-check-result").children;
+  assert.equal(card.children[0].textContent, "सरकारी जाँच में फेल");
+  assert.match(card.children[1].textContent, /^यह बैच सरकारी गुणवत्ता जाँच में फेल हुआ है।/u);
+  assert.equal(card.children[1].textContent, run('desk.checkBatch({ medicine: "Coldrif", batch: "SR-13", language: "hi" }).say'));
+  assert.equal(intro.children[1].textContent, "19 बच्चों की मौत");
+  assert.equal(get("batch-check-name").value, "Another medicine");
+});
+
+test("the form submit event used by Enter checks typed values and reports missing input", () => {
+  const { run, get } = page();
+  run("showList(snapshot)");
+  const submit = get("batch-check-form").events.submit;
+  let prevented = false;
+  submit({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(get("batch-check-result").children[0].children[0].textContent,
+    "Please give the medicine name and batch number as printed on the pack.");
+  assert.equal(get("batch-check-save").disabled, true);
+  get("batch-check-name").value = "Coldrif";
+  get("batch-check-number").value = "SR-13";
+  submit({ preventDefault() {} });
+  assert.equal(get("batch-check-result").children[0].dataset.state, "FAILED");
+  assert.equal(get("batch-check-save").disabled, false);
+});
+
+test("the Hindi page displays the desk's English error when the list is unavailable", async () => {
+  const { run, get } = page({ fetch: async () => new Response("", { status: 404 }) });
+  run('lang = "hi"');
+  get("batch-check-samples").children[0].events.click();
+  await run("refresh()");
+  const [error] = get("batch-check-result").children;
+  assert.equal(error.textContent, "The official lists could not be read.");
+  assert.equal(error.lang, "en");
+});
+
+test("keeping a checked strip opens the existing review and saves only on confirmation", async () => {
+  const writes = [];
+  const { run, get } = page({ BadBatchStore: { save: async strip => writes.push(strip) } });
+  run("showList(snapshot)");
+  get("batch-check-samples").children[0].events.click();
+  get("batch-check-number").value = "UNSUBMITTED";
+  const save = get("batch-check-save").events.click;
+  const declined = save();
+  let dialog = get("save-strip-review");
+  assert.equal(dialog.open, true);
+  assert.deepEqual(dialog.children[2].children.map(field => field.children[1].textContent), ["Coldrif", "SR-13"]);
+  dialog.children.at(-1).events.click();
+  await declined;
+  assert.deepEqual(writes, []);
+  assert.equal(get("save-strip-review"), null);
+  const confirmed = save();
+  dialog = get("save-strip-review");
+  dialog.children.at(-2).events.click();
+  await confirmed;
+  assert.deepEqual(writes.map(({ name, batch }) => [name, batch]), [["Coldrif", "SR-13"]]);
+});
+
+test("the checker renders list evidence as text nodes", () => {
+  const { run, get } = page();
+  run(`showList(snapshot);
+    desk.checkBatch = () => ({
+      ok: true, verdict: "reported_fake", say: "This batch was reported as fake.",
+      reason: "<img src=x onerror=alert(1)>", source_url: urls.spurious,
+    });`);
+  get("batch-check-samples").children[0].events.click();
+  const [card] = get("batch-check-result").children;
+  assert.equal(card.dataset.state, "FAKE");
+  assert.equal(card.children[0].textContent, "Reported as fake");
+  assert.equal(card.children[2].tag, "p");
+  assert.equal(card.children[2].textContent, "<img src=x onerror=alert(1)>");
+  assert.deepEqual(card.children[2].children, []);
+});
 
 test("a denied or full store still checks the strip and keeps it visible on refresh", async () => {
   const { run, get } = page({
