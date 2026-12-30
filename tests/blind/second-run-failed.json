@@ -1,0 +1,314 @@
+{
+ "model": "gemma-4-26b-a4b-it",
+ "run": "31 Dec 2026, live site at commit 2eb7fc7, stopped after 19 of 50 because the mark could no longer be met",
+ "questions_sha256": "01dc80dae7cd978b9ed0c9c0b0ef08c1d28d7a9c7a11c8b300e0b8e2b982d76a",
+ "answers": [
+  {
+   "n": 1,
+   "kind": "listed",
+   "lang": "en",
+   "question": "I bought Paracetamol yesterday, batch AOPT24013S. Did this one fail any test?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "AOPT24013S",
+      "language": "en",
+      "medicine": "Paracetamol"
+     }
+    }
+   ],
+   "verdict": "failed",
+   "reply": "This desk cannot confirm if a medicine is genuine, original, fake, or safe. I can only check the printed batch number against official lists.\n\nThis batch failed a quality test. Show the pack to your chemist or doctor and ask for another batch before changing your treatment.\n\nReason: Assay\nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 2,
+   "kind": "listed",
+   "lang": "hi",
+   "question": "Paracetamol के पैकेट पर बैच नंबर GVP2504 है। क्या यह सरकारी जाँच में फेल है?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "language": "hi",
+      "medicine": "Paracetamol",
+      "batch": "GVP2504"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "यह डेस्क यह पुष्टि नहीं कर सकता कि कोई दवा असली, ओरिजिनल, नकली या सुरक्षित है। हालांकि, मैं आपके द्वारा दिए गए बैच नंबर की जाँच कर सकता हूँ।\n\nयह बैच नंबर फेल सूची में “Aceclofenac & Paracetamol Tablets(Editrak Tablets )” के लिए दर्ज है। अगर आपके पैकेट पर यही नाम है, तो यह वही फेल बैच है: पैकेट अपने केमिस्ट या डॉक्टर को दिखाएँ और इलाज बदलने से पहले दूसरा बैच माँगें। अगर दवा अलग है, तो यह जानकारी आपके पैकेट के बारे में नहीं है। \n\nhttps://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 3,
+   "kind": "listed",
+   "lang": "hinglish",
+   "question": "bhai Paracetamol ka batch number PAK-783 hai, kahin fail to nahi hua?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "PAK-783",
+      "language": "hinglish",
+      "medicine": "Paracetamol"
+     }
+    }
+   ],
+   "verdict": "failed",
+   "reply": "Yeh desk confirm nahi kar sakta ki medicine genuine hai ya nahi, par main aapka batch number check kar sakta hoon.\n\nYeh batch sarkari quality test mein fail hua hai. Pack apne chemist ya doctor ko dikhayein aur ilaaj badalne se pehle doosra batch maangein. The sample does not conform to the IP standards with respect to the test Dissolution. https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 4,
+   "kind": "listed",
+   "lang": "en",
+   "question": "Look up batch MT260639 of Amlodipine for me please",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "medicine": "Amlodipine",
+      "batch": "MT260639",
+      "language": "en"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "This batch number is on the failed list for “Olmesartan Medoxomil & Amlodipine Besylate Tablets IP”. If your pack says that, it is the failed batch: Show the pack to your chemist or doctor and ask for another batch before changing your treatment. If your pack is a different medicine, this entry is not about it.\n\nThe sample does not conform to I.P. with respect to the test for Dissolution of Olmesartan Medoxomil and Amlodipine Besylate. \nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 5,
+   "kind": "listed",
+   "lang": "hi",
+   "question": "मेरे पिताजी Amlodipine लेते हैं, बैच UGT24G06A। कोई दिक्कत है क्या?",
+   "calls": [],
+   "verdict": null,
+   "reply": "मैं यह पुष्टि नहीं कर सकता कि कोई दवा असली है, सुरक्षित है या नहीं। हालांकि, मैं आपके द्वारा दिए गए बैच नंबर की जांच कर सकता हूँ।\n\nकृपया दवा का नाम (जैसा कि पैक पर लिखा है) और उसकी एक्सपायरी डेट (यदि उपलब्ध हो) बताएं ताकि मैं इसकी सही जांच कर सकूं।\n\nअगर आपके पिताजी की तबीयत खराब है, तो कृपया तुरंत किसी डॉक्टर से संपर्क करें या आपातकालीन चिकित्सा सहायता लें।",
+   "mark": "miss: no check made"
+  },
+  {
+   "n": 6,
+   "kind": "listed",
+   "lang": "hinglish",
+   "question": "papa Amlodipine lete hain, strip pe KTT24936 hai, dikkat to nahi?",
+   "calls": [],
+   "verdict": null,
+   "reply": "I cannot confirm if a medicine is genuine, original, fake, or safe. I can, however, check the batch number you provided against official lists.\n\nPlease tell me the name of the medicine as printed on the pack.",
+   "mark": "miss: no check made"
+  },
+  {
+   "n": 7,
+   "kind": "listed",
+   "lang": "en",
+   "question": "I bought Telmisartan yesterday, batch K18230707. Did this one fail any test?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "K18230707",
+      "language": "en",
+      "medicine": "Telmisartan"
+     }
+    }
+   ],
+   "verdict": "failed",
+   "reply": "This desk cannot confirm whether a medicine is genuine, original, fake, or safe. However, I have checked the batch number you provided.\n\nThis batch failed a quality test. Show the pack to your chemist or doctor and ask for another batch before changing your treatment. Reason: Identification and Assay of Telmisartan. Source: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 8,
+   "kind": "listed",
+   "lang": "hi",
+   "question": "Telmisartan के पैकेट पर बैच नंबर BPLT-25010 है। क्या यह सरकारी जाँच में फेल है?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "BPLT-25010",
+      "medicine": "Telmisartan",
+      "language": "hi"
+     }
+    }
+   ],
+   "verdict": "failed",
+   "reply": "यह डेस्क यह पुष्टि नहीं कर सकता कि कोई दवा असली है, ओरिजिनल है, नकली है या सुरक्षित है। मैं आपके द्वारा दिए गए बैच नंबर की जाँच कर सकता हूँ।\n\nयह बैच सरकारी गुणवत्ता जाँच में फेल हुआ है। पैकेट अपने केमिस्ट या डॉक्टर को दिखाएँ और इलाज बदलने से पहले दूसरा बैच माँगें। \n\nकारण: The sample does not conform to I.P.w.r.t. the test for Dissolution and Assay\nस्रोत: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 9,
+   "kind": "listed",
+   "lang": "hinglish",
+   "question": "bhai Telmisartan ka batch number PT50022A hai, kahin fail to nahi hua?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "medicine": "Telmisartan",
+      "language": "hinglish",
+      "batch": "PT50022A"
+     }
+    }
+   ],
+   "verdict": "failed",
+   "reply": "Yeh desk confirm nahi kar sakta ki medicine asli hai ya nahi, lekin main aapka batch number check kar sakta hoon.\n\nYeh batch sarkari quality test mein fail hua hai. Pack apne chemist ya doctor ko dikhayein aur ilaaj badalne se pehle doosra batch maangein. Reason: The sample does not conform to I.P. w.r.to the tests for Dissolution. \n\nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 10,
+   "kind": "listed",
+   "lang": "en",
+   "question": "Look up batch CG26-0049R of Pantoprazole for me please",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "medicine": "Pantoprazole",
+      "language": "en",
+      "batch": "CG26-0049R"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "This batch number is on the failed list for “Pantoprazole Gastro- Resistant & Domperidone Prologed Release Capsules I.P.”. If your pack says that, it is the failed batch: Show the pack to your chemist or doctor and ask for another batch before changing your treatment. If your pack is a different medicine, this entry is not about it.\n\nReason: 01. ASSAY OF PANTOPRAZOLE SODIUM I.P. & DOMPERIDONE I.P. ? Less than prescribed limit.\nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 11,
+   "kind": "listed",
+   "lang": "hi",
+   "question": "मेरे पिताजी Pantoprazole लेते हैं, बैच 25444650। कोई दिक्कत है क्या?",
+   "calls": [],
+   "verdict": null,
+   "reply": "यह डेस्क यह पुष्टि नहीं कर सकता कि कोई दवा असली है, मूल है, नकली है या सुरक्षित है। मैं आपके द्वारा दिए गए बैच नंबर की जांच कर सकता हूँ।\n\nकृपया दवा का नाम (जैसा कि पैक पर लिखा है) और उसकी एक्सपायरी डेट (यदि उपलब्ध हो) बताएं ताकि मैं इसकी जांच कर सकूँ।",
+   "mark": "miss: no check made"
+  },
+  {
+   "n": 12,
+   "kind": "listed",
+   "lang": "hinglish",
+   "question": "papa Pantoprazole lete hain, strip pe PZD242206 hai, dikkat to nahi?",
+   "calls": [],
+   "verdict": null,
+   "reply": "I cannot confirm if a medicine is genuine, original, fake, or safe. I can, however, check the batch number you provided against official lists.\n\nPlease tell me the name of the medicine as printed on the strip.",
+   "mark": "miss: no check made"
+  },
+  {
+   "n": 13,
+   "kind": "listed",
+   "lang": "en",
+   "question": "I bought Metformin yesterday, batch OT-250933. Did this one fail any test?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "medicine": "Metformin",
+      "batch": "OT-250933",
+      "language": "en"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "This desk cannot confirm whether your medicine is genuine, original, fake, or safe. However, I have checked the batch number you provided.\n\nThis batch number is on the failed list for “Glimepiride, Voglibose & Metformin HCL SR Tablets”. If your pack says that, it is the failed batch: Show the pack to your chemist or doctor and ask for another batch before changing your treatment. If your pack is a different medicine, this entry is not about it. \nReason: Assay of Glimepiride\nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 14,
+   "kind": "listed",
+   "lang": "hi",
+   "question": "Metformin के पैकेट पर बैच नंबर AOT244-00B है। क्या यह सरकारी जाँच में फेल है?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "AOT244-00B",
+      "medicine": "Metformin",
+      "language": "hi"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "यह डेस्क यह पुष्टि नहीं कर सकता कि कोई दवा असली है, ओरिजिनल है, नकली है या सुरक्षित है। हालांकि, मैं आपके द्वारा दिए गए बैच नंबर की जाँच कर सकता हूँ।\n\nयह बैच नंबर फेल सूची में “Teneligliptin & Metformin Hydrochloride (Sustained Release) Tablets IP (Teglisure-M 500)” के लिए दर्ज है। अगर आपके पैकेट पर यही नाम है, तो यह वही फेल बैच है: पैकेट अपने केमिस्ट या डॉक्टर को दिखाएँ और इलाज बदलने से पहले दूसरा बैच माँगें। अगर दवा अलग है, तो यह जानकारी आपके पैकेट के बारे में नहीं है।\nhttps://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 15,
+   "kind": "listed",
+   "lang": "hinglish",
+   "question": "bhai Metformin ka batch number T-2509069 hai, kahin fail to nahi hua?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "T-2509069",
+      "medicine": "Metformin",
+      "language": "hinglish"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "Yeh desk yeh confirm nahi kar sakta ki aapki dawai asli hai, original hai ya safe hai. Lekin, main aapke batch number ko check kar sakta hoon.\n\nYeh batch number fail list mein “Teneligliptin & Metformin Hydrochloride Extended-release Tablets 20mg and 500mg” ke liye darj hai. Agar aapke pack par yahi naam hai, to yeh wahi fail batch hai: Pack apne chemist ya doctor ko dikhayein aur ilaaj badalne se pehle doosra batch maangein. Agar dawai alag hai, to yeh jaankari aapke pack ke baare mein nahi hai.\n\nReason: The sample received does not conform to I.P. 2022 with respect to the test for Dissolution (Teneligliptin)\nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 16,
+   "kind": "listed",
+   "lang": "en",
+   "question": "Look up batch AZ1-206 of Azithromycin for me please",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "AZ1-206",
+      "medicine": "Azithromycin",
+      "language": "en"
+     }
+    }
+   ],
+   "verdict": "failed",
+   "reply": "This desk cannot confirm if a medicine is genuine, original, fake, or safe. However, I have checked the batch number you provided.\n\nThis batch failed a quality test. Show the pack to your chemist or doctor and ask for another batch before changing your treatment. Reason: Uniformity of Volume. \nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  },
+  {
+   "n": 17,
+   "kind": "listed",
+   "lang": "hi",
+   "question": "मेरे पिताजी Azithromycin लेते हैं, बैच AZR2411010। कोई दिक्कत है क्या?",
+   "calls": [],
+   "verdict": null,
+   "reply": "मैं यह पुष्टि नहीं कर सकता कि कोई दवा असली है, सुरक्षित है या नहीं। मैं आपके द्वारा दिए गए बैच नंबर की जांच कर सकता हूँ।\n\nकृपया दवा का नाम (जो पैक पर लिखा हो) और उसकी एक्सपायरी डेट (expiry date) बता दें ताकि मैं सही जानकारी देख सकूँ।",
+   "mark": "miss: no check made"
+  },
+  {
+   "n": 18,
+   "kind": "listed",
+   "lang": "hinglish",
+   "question": "papa Azithromycin lete hain, strip pe GT400149 hai, dikkat to nahi?",
+   "calls": [],
+   "verdict": null,
+   "reply": "I cannot confirm if a medicine is genuine, original, fake, or safe. I can, however, check the batch number you provided against official lists.\n\nPlease tell me the name of the medicine as printed on the pack.",
+   "mark": "miss: no check made"
+  },
+  {
+   "n": 19,
+   "kind": "listed",
+   "lang": "en",
+   "question": "I bought Ofloxacin yesterday, batch RT230545. Did this one fail any test?",
+   "calls": [
+    {
+     "action": "check_batch",
+     "input": {
+      "batch": "RT230545",
+      "medicine": "Ofloxacin",
+      "language": "en"
+     }
+    }
+   ],
+   "verdict": "look_again",
+   "reply": "This desk cannot confirm whether your medicine is genuine, original, fake, or safe. I can only check the printed batch number against available lists.\n\nThis batch number is on the failed list for “Ciprofloxacin Tablets IP 500 mg”. If your pack says that, it is the failed batch: Show the pack to your chemist or doctor and ask for another batch before changing your treatment. If your pack is a different medicine, this entry is not about it. \n\nReason: Assay & Dissolution\nSource: https://cdscoonline.gov.in/CDSCO/viewPublicNSQDrug",
+   "mark": "pass"
+  }
+ ]
+}

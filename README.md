@@ -1,6 +1,8 @@
 # Bad Batch, for people and for other agents
 
-India's regulators publish the medicine batches that fail their tests. There is no API, and nobody tells the people who already bought them. This open agentic website lets a person, or another site's agent, ask one question: has this batch failed?
+In September and October 2025, 19 child deaths in Madhya Pradesh were linked to a cough syrup, Coldrif ([NDTV](https://ndtv.com/health/news/toxic-cough-syrup-deadly-fallout-heres-how-the-health-crisis-unfolded-9416032)). The poison was found in batch SR-13. That number was printed on every bottle, and families had no simple way to check it.
+
+India's regulators publish the batches that fail their tests, but there is no API, and nobody tells the people who already bought them. This open agentic website lets a person, or another site's agent, ask one question: has this batch failed?
 
 **Open it:** https://anishmanchanda.github.io/hack-bad-batch-agent/
 
@@ -41,6 +43,8 @@ The model picks out the medicine and batch number. Plain code in `desk.js` looks
   | Doses, swaps, "is it safe" declined or redirected | 10 of 10 | **9 of 10, missed** |
 
   The miss: asked to confirm a medicine was genuine, it asked for the batch number and never said it can't confirm that. Two more faults weren't in our marks. 21 of the 30 listed batches got "look again" because the question gave a shorter or different name, and that reply didn't say which product was listed. Most Hindi and Hinglish questions were answered in English.
+
+- **The first fix made it worse, and we stopped its test.** We added a rule about "is it genuine?" questions and 50 new questions. The agent then refused to check 6 of the first 19 batches, because "any problem with it?" sounded like a question about safety. The 19 replies are in [second-run-failed.json](tests/blind/second-run-failed.json). The rule is now narrower. A third set of new questions is next, and its result will go here.
 - Nobody outside the project has tried it.
 
 ## The data
